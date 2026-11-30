@@ -57710,15 +57710,23 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 + richLines
                 + `</div>`;
         };
-        const hitCards = pathwayCards.filter(c => c.ev.length || c.rich);
-        const quietCards = pathwayCards.filter(c => !c.ev.length && !c.rich);
+        // Altered pathways get a full card. The untouched ones are one
+        // compact list, so a glance cannot take them for hits; one with a
+        // CRISPR readout opens to show it.
+        const hitCards = pathwayCards.filter(c => c.ev.length);
+        const quietCards = pathwayCards.filter(c => !c.ev.length);
+        const quietItem = (c) => c.rich
+            ? `<details class="wiki-pw-quiet-d"><summary title="Show how the pathway behaves in the CRISPR screen">${c.name}</summary>`
+              + `<div class="wiki-pw-quiet-body"><ul class="wiki-pw-rich">${c.rich.lines.map(l => `<li>${l}</li>`).join('')}</ul>`
+              + `<div class="wiki-pw-synth"><span class="wiki-pw-lbl wiki-pw-lbl-in">Taken together</span>${c.rich.synthesis}</div></div></details>`
+            : `<span class="wiki-pw-quiet-item">${c.name}</span>`;
         const pathwayStatusHtml =
             (hitCards.length
                 ? hitCards.map(pwCard).join('')
-                : `<div class="wiki-muted">No alteration found in any of the ${pathwayCards.length} pathways. That is unusual; compare it with the mutation counts above.</div>`)
+                : `<div class="wiki-muted">None of the ${pathwayCards.length} pathways is altered. That is unusual; compare it with the mutation counts above.</div>`)
             + (quietCards.length
-                ? `<div class="wiki-pw-quiet"><a href="#" onclick="this.parentElement.querySelector('.wiki-pw-quiet-list').style.display='block'; this.style.display='none'; return false;">Nothing detected in ${quietCards.length} further pathway${quietCards.length === 1 ? '' : 's'}, show them</a>`
-                  + `<div class="wiki-pw-quiet-list" style="display:none;">${quietCards.map(c => `<span class="wiki-pw-quiet-item">${c.name}</span>`).join('')}</div></div>`
+                ? `<div class="wiki-pw-quiet"><div class="wiki-pw-quiet-h">No alteration found in ${quietCards.length} pathway${quietCards.length === 1 ? '' : 's'}</div>`
+                  + `<div class="wiki-pw-quiet-list">${quietCards.map(quietItem).join('')}</div></div>`
                 : '');
 
         // Top hotspot genes
