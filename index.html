@@ -2606,6 +2606,21 @@
             #cellLineBrowserModal { padding: 0 !important; align-items: stretch !important; }
             /* The banner takes the title's place; at header height for a phone. */
             #cellLineBrowserModal .modal-header img { height: 28px !important; }
+            /* Header buttons keep to one line; the banner gives way instead. */
+            #cellLineBrowserModal .modal-header .btn { white-space: nowrap !important; padding: 6px 10px !important; min-height: 36px !important; flex: 0 0 auto !important; }
+            #cellLineBrowserModal .modal-header img { flex: 0 1 auto !important; max-width: 100% !important; }
+            #cellLineBrowserModal .modal-header img + div { padding-left: 10px !important; flex: 0 0 auto !important; }
+            /* The step label sits above its controls, which then get the full
+               width; a filter and its grid button share one full line. */
+            #cellLineBrowserModal .clb-row { flex-direction: column !important; gap: 4px !important; padding: 8px 12px !important; }
+            #cellLineBrowserModal .clb-row-label { flex: 0 0 auto !important; padding-top: 0 !important; }
+            #cellLineBrowserModal .clb-row-items { width: 100% !important; }
+            #cellLineBrowserModal div.clb-pair { display: flex !important; flex: 1 1 100% !important; width: 100% !important; }
+            #cellLineBrowserModal div.clb-pair > .clb-anchor,
+            #cellLineBrowserModal div.clb-pair > .select-proxy,
+            #cellLineBrowserModal div.clb-pair > select { flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; }
+            #cellLineBrowserModal div.clb-pair > .clb-anchor input { width: 100% !important; box-sizing: border-box !important; }
+            #cellLineBrowserModal .clb-row-items > input[type="text"] { flex: 1 1 100% !important; box-sizing: border-box !important; }
             #cellLineBrowserModal > div { max-width: 100% !important; height: 100% !important; max-height: 100% !important; margin-top: 0 !important; border-radius: 0 !important; }
             .clb-list { grid-auto-flow: row !important; grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none !important; }
             .clb-content { flex-direction: column !important; }
@@ -6240,7 +6255,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_35"></script>
+    <script src="app.js?v=v92_36"></script>
     <script src="tour.js?v=v92_28"></script>
 </body>
 </html>
