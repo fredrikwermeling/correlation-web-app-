@@ -421,6 +421,19 @@
         }
 
         .select-proxy-label.is-prompt { color: #9ca3af; }
+        /* Section menu in the sticky header of the Gene Browser and the Wikis. */
+        .sec-nav { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; min-width: 0; }
+        .sec-nav button {
+            font: inherit; font-size: 11px; line-height: 1.2; padding: 3px 9px; cursor: pointer; white-space: nowrap;
+            color: #4b5563; background: #fff; border: 1px solid #e5e7eb; border-radius: 999px;
+            transition: background-color .15s, color .15s, border-color .15s;
+        }
+        .sec-nav button:hover { border-color: #5d9239; color: #3f6b25; }
+        .sec-nav button.is-current { background: #5d9239; border-color: #5d9239; color: #fff; }
+        @media (max-width: 640px) {
+            .sec-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-top: 6px; }
+            .sec-nav button { flex: 0 0 auto; font-size: 13px; padding: 6px 12px; }
+        }
 
         .select-proxy-caret {
             color: var(--gray-500);
@@ -5397,6 +5410,7 @@
             <button id="gbExportCsvBtn" class="btn btn-outline btn-sm mobile-hide gb-needs-gene" style="font-size:11px; padding:4px 10px;" disabled title="Export this gene across every cell line (gene effect, expression, copy number, mutations, functional loss and fusions) as a CSV">Export cell line info (.csv)</button>
             <button id="gbMethodsBtn" class="btn btn-outline btn-sm mobile-hide gb-needs-gene" style="font-size:11px; padding:4px 10px;" disabled title="Write out how every number on this page was calculated, as a methods paragraph and as a plain walk-through">Methods</button>
             <button id="gbAnalyzeWithAI" class="btn btn-outline btn-sm mobile-hide gb-needs-gene" style="font-size:11px; padding:4px 10px;" disabled title="Package this gene as one file for a language model, so you can ask questions about it">Export for AI</button>
+            <button onclick="app.copyPopoutLink()" class="btn btn-outline btn-sm mobile-hide" style="font-size:11px; padding:4px 10px;" title="Copy a web address that opens this page directly">Copy link</button>
             <button id="gbResetBtn" class="btn btn-outline btn-sm gb-needs-gene" style="font-size:11px; padding:4px 10px;" disabled title="Clear the gene and start again">Reset</button>
             <button id="gbCloseBtn" style="background:none; border:none; font-size:24px; cursor:pointer; line-height:1; color:#6b7280;" title="Close the Gene Browser">&times;</button>
           </div>
@@ -5425,6 +5439,7 @@
             <button onclick="app.screenshotPopout('clbWikiBody','correlate_wiki')" class="btn btn-outline btn-sm mobile-hide" style="font-size:11px; padding:4px 10px;" title="Save the wiki as an image, choosing format, resolution and whether to capture the whole page or just what is on screen">Export image...</button>
             <button id="clbWikiExportGenesBtn" class="btn btn-outline btn-sm mobile-hide" style="font-size:11px; padding:4px 10px;" title="Export the full per-gene profile for this cell line (GE, Expression, Hotspot, Damaging, Fusion, focal CN amplifications / deletions) as a CSV">Export gene info</button>
             <button id="clbWikiAnalyzeWithAI" class="btn btn-outline btn-sm mobile-hide" style="font-size:11px; padding:4px 10px;" title="Package this cell line as one compressed file for a language model, so you can ask questions about it">Export for AI</button>
+            <button onclick="app.copyPopoutLink()" class="btn btn-outline btn-sm mobile-hide" style="font-size:11px; padding:4px 10px;" title="Copy a web address that opens this page directly">Copy link</button>
             <button id="clbWikiCloseBtn" style="background:none; border:none; font-size:24px; cursor:pointer; line-height:1; color:#6b7280;" title="Close the wiki">&times;</button>
           </div>
         </div>
@@ -5444,6 +5459,7 @@
             <button id="ctwPdfBtn" class="btn btn-outline btn-sm mobile-hide" style="font-size:11px; padding:4px 10px;" title="Save this Wiki as a multi-page PDF">Export PDF</button>
             <button onclick="app.screenshotPopout('ctwBody','correlate_cancer_type_wiki')" class="btn btn-outline btn-sm mobile-hide" style="font-size:11px; padding:4px 10px;" title="Save the Wiki as an image">Export image...</button>
             <button id="ctwAnalyzeWithAI" class="btn btn-outline btn-sm mobile-hide" style="font-size:11px; padding:4px 10px;" title="Package this cancer type as one file for a language model, so you can ask questions about it">Export for AI</button>
+            <button onclick="app.copyPopoutLink()" class="btn btn-outline btn-sm mobile-hide" style="font-size:11px; padding:4px 10px;" title="Copy a web address that opens this page directly">Copy link</button>
             <button id="ctwFilterBtn" class="btn btn-outline btn-sm" style="font-size:11px; padding:4px 10px;" title="Set the Cell Line Browser's tissue, subtype and disease filters to this group">Show in Cell Line Browser</button>
             <button id="ctwCloseBtn" style="background:none; border:none; font-size:24px; cursor:pointer; line-height:1; color:#6b7280;" title="Close the Wiki">&times;</button>
           </div>
@@ -6257,7 +6273,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_38"></script>
+    <script src="app.js?v=v92_39"></script>
     <script src="tour.js?v=v92_28"></script>
 </body>
 </html>

@@ -505,6 +505,13 @@ class CorrelationExplorer {
             return;
         }
         const h = raw.toLowerCase();
+        // A Cancer type Wiki: #cancertype=Lung, or tissue;subtype;disease.
+        const ctw = /^cancertype=(.+)$/i.exec(raw);
+        if (ctw) { this._openCancerTypeFromLink(ctw[1]); return; }
+        if (h === 'virus' || h === 'viralrna') {
+            try { this.openCellLineBrowser(); this.openVirusRnaPanel(); } catch (e) { }
+            return;
+        }
         // The Gene Browser: #genebrowser=KRAS for one gene, bare #gene or
         // #genebrowser for the empty page. (#gene=SYMBOL stays the Gene Effect link.)
         if (h === 'gene' || h === 'genebrowser') { this.openGeneBrowser(); return; }
@@ -937,6 +944,152 @@ class CorrelationExplorer {
         } catch (e) {
             console.warn('Could not open the cell line from the link:', e);
         }
+    }
+
+    // tissue;subtype;disease from a link, each matched to the cohort's own
+    // spelling whatever the case it arrived in.
+    async _openCancerTypeFromLink(text) {
+        const parts = String(text || '').split(';').map(p => { try { return decodeURIComponent(p).trim(); } catch (e) { return p.trim(); } });
+        for (const t0 = Date.now(); !(this.metadata?.cellLines && this.cellLineMetadata) && Date.now() - t0 < 120000;) await new Promise(r => setTimeout(r, 300));
+        const onc = this.cellLineMetadata?.oncotreeSubtype || {};
+        const real = (want, get) => {
+            if (!want) return '';
+            const w = want.toLowerCase();
+            for (const cl of this.metadata.cellLines) { const v = get(cl) || ''; if (v.toLowerCase() === w) return v; }
+            return want;
+        };
+        const g = {
+            tissue: real(parts[0], cl => this.getCellLineLineage(cl)),
+            subtype: real(parts[1], cl => this.getCellLineSublineage(cl)),
+            disease: real(parts[2], cl => onc[cl])
+        };
+        if (!g.tissue && !g.subtype && !g.disease) return;
+        try { this.openCellLineBrowser(); this.openCancerTypeWiki(g); } catch (e) { console.warn('Could not open the cancer type from the link:', e); }
+    }
+
+    // The address of the reference page on top: the Cell Line Browser, a
+    // cell line Wiki, a Cancer type Wiki, the Gene Browser or the viral RNA
+    // overview. '' when none of them is open.
+    _popoutLink() {
+        const enc = encodeURIComponent;
+        const pages = [
+            ['cellLineBrowserModal', () => 'cells'],
+            ['gbModal', () => this._gbGene ? 'genebrowser=' + enc(this._gbGene) : 'genebrowser'],
+            ['virModal', () => 'virus'],
+            ['clbWikiModal', () => this._wikiCellLineId ? 'cell=' + enc(this.getCellLineName(this._wikiCellLineId) || this._wikiCellLineId) : ''],
+            ['ctwModal', () => { const g = this._ctwGroup; return g ? 'cancertype=' + [g.tissue, g.subtype, g.disease].map(v => enc(v || '')).join(';').replace(/;+$/, '') : ''; }]
+        ];
+        let best = '', bestZ = -1;
+        for (const [id, link] of pages) {
+            const m = document.getElementById(id);
+            if (!m || getComputedStyle(m).display === 'none') continue;
+            const z = parseInt(getComputedStyle(m).zIndex, 10) || 0;
+            const l = link();
+            if (l && z >= bestZ) { best = l; bestZ = z; }
+        }
+        return best;
+    }
+
+    // Keeps the address bar on the open reference page, so the address can
+    // be handed to someone else. A "New tab" address is left alone.
+    _syncUrlHash() {
+        const cur = (window.location.hash || '').replace(/^#/, '');
+        if (/^restore=/.test(cur)) return;
+        const link = this._popoutLink();
+        try {
+            if (link) {
+                if (cur !== link) history.replaceState(null, '', '#' + link);
+                this._hashOwned = link;
+            } else if (this._hashOwned && cur === this._hashOwned) {
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+                this._hashOwned = null;
+            }
+        } catch (e) { }
+    }
+
+    copyPopoutLink() {
+        const link = this._popoutLink();
+        if (!link) return;
+        const url = window.location.origin + window.location.pathname + '#' + link;
+        const done = () => this.showCopyNotification?.('Link copied: ' + url);
+        const shown = () => this.showCopyNotification?.('Link: ' + url);
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, shown);
+        else shown();
+    }
+
+    // A menu of the page's section headings in the sticky header of the Gene
+    // Browser and the two Wikis. It follows the page as sections load, marks
+    // the section in view and scrolls to the one clicked.
+    _initSectionNav() {
+        const pages = [['gbModal', 'gbBody'], ['clbWikiModal', 'clbWikiBody'], ['ctwModal', 'ctwBody']];
+        for (const [modalId, bodyId] of pages) {
+            const modal = document.getElementById(modalId), body = document.getElementById(bodyId);
+            const head = modal?.querySelector('.pop-head-btns')?.parentElement;
+            if (!modal || !body || !head) continue;
+            head.style.flexWrap = 'wrap';
+            // The title gives way before the buttons drop to a second line.
+            if (head.firstElementChild) head.firstElementChild.style.flex = '1 1 0';
+            const nav = document.createElement('div');
+            nav.className = 'sec-nav';
+            nav.style.display = 'none';
+            head.appendChild(nav);
+            const sections = () => [...body.querySelectorAll('section')].filter(sec => !sec.parentElement.closest('section') && sec.offsetParent !== null && sec.querySelector('h3'));
+            let sig = null, timer = null, spyQueued = false;
+            const spy = () => {
+                spyQueued = false;
+                if (nav.style.display === 'none') return;
+                const line = head.getBoundingClientRect().bottom + 60;
+                let cur = 0;
+                sections().forEach((sec, i) => { if (sec.getBoundingClientRect().top <= line) cur = i; });
+                nav.querySelectorAll('button').forEach((b, i) => {
+                    const on = i === cur;
+                    if (b.classList.contains('is-current') === on) return;
+                    b.classList.toggle('is-current', on);
+                    if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: b.offsetLeft - nav.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
+                });
+            };
+            const build = () => {
+                timer = null;
+                const titles = sections().map(sec => sec.querySelector('h3').textContent.replace(/\s+/g, ' ').trim());
+                const next = titles.join('|');
+                if (next === sig) return;
+                sig = next;
+                // The heading without its explanatory tail.
+                const short = (t) => { const m = t.split(/\s+[,\u2014\u2013]\s+|:\s/)[0].trim() || t; return m.length > 34 ? m.slice(0, 32).trim() + '...' : m; };
+                nav.innerHTML = titles.map((t, i) => `<button type="button" data-sec="${i}" title="Go to: ${this.esc(t)}">${this.esc(short(t))}</button>`).join('');
+                nav.style.display = titles.length > 2 ? '' : 'none';
+                spy();
+            };
+            new MutationObserver(() => { if (!timer) timer = setTimeout(build, 250); }).observe(body, { childList: true, subtree: true });
+            new MutationObserver(() => { if (!timer) timer = setTimeout(build, 60); }).observe(modal, { attributes: true, attributeFilter: ['style'] });
+            modal.addEventListener('scroll', () => { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spy); } }, { passive: true });
+            nav.addEventListener('click', (e) => {
+                const b = e.target.closest('button[data-sec]');
+                const sec = b && sections()[+b.dataset.sec];
+                if (!sec) return;
+                const go = () => {
+                    const off = sec.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 8;
+                    if (Math.abs(off) > 3) modal.scrollTo({ top: Math.max(0, modal.scrollTop + off), behavior: 'smooth' });
+                };
+                go();
+                // Charts above can still be drawing and move the target.
+                clearTimeout(nav._settle);
+                nav._settle = setTimeout(go, 900);
+            });
+        }
+        // The address bar follows the same pages, and the ones stacked on them.
+        let queued = false;
+        const sync = () => { if (queued) return; queued = true; setTimeout(() => { queued = false; this._syncUrlHash(); }, 150); };
+        for (const id of ['cellLineBrowserModal', 'gbModal', 'virModal', 'clbWikiModal', 'ctwModal']) {
+            const m = document.getElementById(id);
+            if (m) new MutationObserver(sync).observe(m, { attributes: true, attributeFilter: ['style'] });
+        }
+        for (const id of ['gbBody', 'clbWikiBody', 'ctwBody']) {
+            const b = document.getElementById(id);
+            if (b) new MutationObserver(sync).observe(b, { childList: true });
+        }
+        const gbCards = document.getElementById('gbCards');
+        if (gbCards) new MutationObserver(sync).observe(gbCards, { childList: true });
     }
 
     // Serialize a popout's recreate-metadata into a URL and open it in a new
@@ -48188,6 +48341,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         this._ctwWire();
         document.getElementById('clbCancerWikiBtn')?.addEventListener('click', () => this.openCancerTypeWiki());
         document.getElementById('clbVirusBtn')?.addEventListener('click', () => this.openVirusRnaPanel());
+        this._initSectionNav();
         {
             const vm = document.getElementById('virModal');
             const close = () => { if (vm) vm.style.display = 'none'; };
