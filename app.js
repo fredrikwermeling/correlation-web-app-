@@ -58712,7 +58712,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             const pct = this._clPubsPercentile(cellLineId);
             return `<div style="margin:6px 0 10px; font-size:11px; color:#374151; line-height:1.6;">`
                 + `<div><b>Available from:</b> ${dist.length ? dist.map(d => `${this.esc(d.bank)} <span style="color:#9ca3af;">${this.esc(d.id)}</span>`).join(', ') : '<span style="color:#6b7280;">no public cell bank lists it in Cellosaurus; ask the lab that derived it.</span>'}</div>`
-                + `<div><b>Literature use:</b> ${_usage.pubs == null ? '<span style="color:#6b7280;">not counted, the name is too short or also means something else (another cell line, a common word or abbreviation).</span>' : `about ${_usage.pubs.toLocaleString('en-US')} papers in Europe PMC write &ldquo;${this.esc(name)} cells&rdquo; or a common spelling of it${pct != null ? `, more than ${pct}% of cell lines here` : ''}.`}</div>`
+                + `<div><b>Literature use:</b> ${_usage.pubs == null ? '<span style="color:#6b7280;">not counted, the name is too short or also means something else (another cell line, a common word or abbreviation).</span>' : `about ${_usage.pubs.toLocaleString('en-US')} papers mention this cell line${pct != null ? `, more papers than ${pct}% of the cell lines here have` : ''}. <span style="color:#6b7280;">Counted in Europe PMC as &ldquo;${this.esc(name)} cells&rdquo; and its common spellings.</span>`}</div>`
                 + `</div>`;
         })() : '';
         const _strLinksHtml = `<div style="margin:6px 0 10px; padding:6px 10px; background:#eef2ff; border-left:3px solid #3730a3; font-size:11px;">
