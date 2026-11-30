@@ -1010,11 +1010,30 @@ class CorrelationExplorer {
     copyPopoutLink() {
         const link = this._popoutLink();
         if (!link) return;
-        const url = window.location.origin + window.location.pathname + '#' + link;
-        const done = () => this.showCopyNotification?.('Link copied: ' + url);
-        const shown = () => this.showCopyNotification?.('Link: ' + url);
-        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, shown);
-        else shown();
+        this._copyLink(window.location.origin + window.location.pathname + '#' + link);
+    }
+
+    _copyLink(url) {
+        const brief = url.length > 90 ? url.slice(0, 80) + '...' : url;
+        const done = () => this.showCopyNotification?.('Link copied: ' + brief);
+        const failed = () => this.showCopyNotification?.('Could not copy the link. Copy it from the address bar instead.');
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, failed);
+        else failed();
+    }
+
+    // A "Copy link" beside every "New tab" button: the same address, on the
+    // clipboard instead of in a new tab.
+    _addCopyLinkButtons() {
+        document.querySelectorAll('button[onclick*="InNewTab()"]').forEach(b => {
+            const fn = /app\.(\w+)\(\)/.exec(b.getAttribute('onclick') || '')?.[1];
+            if (!fn || typeof this[fn] !== 'function') return;
+            const c = b.cloneNode(false);
+            c.removeAttribute('onclick');
+            c.textContent = 'Copy link';
+            c.title = 'Copy a web address that reopens this view, with the same genes, filters and settings';
+            c.addEventListener('click', () => { this._linkOnly = true; try { this[fn](); } finally { this._linkOnly = false; } });
+            b.after(c);
+        });
     }
 
     // A menu of the page's section headings in the sticky header of the Gene
@@ -1101,6 +1120,7 @@ class CorrelationExplorer {
         try {
             const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(meta))));
             const url = window.location.origin + window.location.pathname + window.location.search + '#restore=' + encodeURIComponent(b64);
+            if (this._linkOnly) { this._copyLink(url); return; }
             window.open(url, '_blank');
         } catch (e) {
             alert('Could not open in a new tab: ' + (e?.message || e));
@@ -26855,7 +26875,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             `MUTATIONS AND FUSIONS\n   Hotspot, any-mutation, functional-loss and fusion calls as used across the app. Percentages use all ${this._mNum(s.N)} lines as the denominator, including lines that were never sequenced. Specific variants come from the inferred-subtype layer.${s.split ? ` Mutated (${s.split.label}, n = ${s.split.mut.length}) and wild-type (n = ${s.split.wt.length}) lines were compared with a two-sided Welch t-test on gene effect.` : ''}`,
             'COPY NUMBER\n   Gene-level relative copy number (1 = the line\'s own baseline). The app\'s copy-number tiers: amplified from 3, deep deletion below 0.3.',
             this._gbStructure ? `GENE STRUCTURE\n   Exons, transcript, coding and protein lengths of the MANE Select transcript (else the Ensembl canonical one), fetched live from the Ensembl REST API (GRCh38). The UCSC Genome Browser link opens the same region with two tracks: GENCODE, every transcript on its own row labeled gene/transcript id, and MANE Select Plus Clinical. UCSC colors those rows by annotation type: MANE #0C6DAD, coding #0c0c78, non-coding #006400, pseudogene #ff33ff, problem transcript (retained intron, TEC or disrupted domain) #fe0000. The other transcripts are listed by evidence: the reference, then GENCODE basic transcripts by Ensembl transcript support level (TSL 1 to 5; https://www.ensembl.org/info/genome/genebuild/transcript_quality_tags.html), then transcripts without a TSL (added after the levels were computed; not scored), by protein length. Long-read models are those of the GENCODE TAGENE pipeline (Ensembl source havana_tagene). Start sites: the genomic position of each protein-coding transcript's start codon, compared with the transcript shown; an alternative counts as well supported when a GENCODE basic transcript with TSL 1 or 2 (or MANE) uses it. Transcription starts are the transcripts' 5' ends, grouped when within 500 bp. The genomic sequence view shows the chosen transcript plus 1 kb on each side; the whole gene region (the span of all transcripts) is a separate choice.` : '',
-            `RELATED GENES\n   Co-dependencies: the 10 genes whose gene effect correlates most positively with ${gene}'s, and the 10 most negatively (Pearson r, genes with at least 100 shared lines, p from the t distribution, not corrected for the number of genes tested).\n   Expression correlations: the 10 genes whose mRNA correlates most strongly (largest absolute r) with ${gene}'s mRNA across the cell lines with both values (same rules). Co-dependencies that are also CORUM complex partners, or share a curated pathway or a Reactome pathway with ${gene}, are tagged.\n   Protein complexes: the named human complexes in EBI Complex Portal that contain ${gene}, each member shown with its r with ${gene} on the basis chosen on the page, gene effect (co-dependency) or mRNA (co-expression); complexes ordered by the median r of their members (co-dependent or co-expressed at 0.3 or more, partly at 0.15 to 0.3). Further complex partners from CORUM. Pathways: Reactome pathways of 5 to 150 genes containing ${gene}, smallest first, with the members whose r is 0.3 or more.`,
+            `RELATED GENES\n   Co-dependencies: the 10 genes whose gene effect correlates most positively with ${gene}'s, and the 10 most negatively (Pearson r, genes with at least 100 shared lines, p from the t distribution, not corrected for the number of genes tested).\n   Expression correlations: the 10 genes whose mRNA correlates most strongly (largest absolute r) with ${gene}'s mRNA across the cell lines with both values (same rules). Co-dependencies that are also complex partners (EBI Complex Portal or CORUM), or share a curated pathway or a Reactome pathway with ${gene}, are tagged.\n   Protein complexes: the named human complexes in EBI Complex Portal that contain ${gene}, each member shown with its r with ${gene} on the basis chosen on the page, gene effect (co-dependency) or mRNA (co-expression); complexes ordered by the median r of their members (co-dependent or co-expressed at 0.3 or more, partly at 0.15 to 0.3). Further complex partners from CORUM. Pathways: Reactome pathways of 5 to 150 genes containing ${gene}, smallest first, with the members whose r is 0.3 or more.`,
             'WHAT THIS DOES NOT SAY\nA correlation across cell lines does not show that two genes act together, and differences between tissues can drive it. A mutated-versus-wild-type difference across the whole panel can reflect lineage rather than the mutation; Mutation analysis inside one tissue separates the two.',
             'REFERENCES\n' + CorrelationExplorer.GB_REFS.map(r => `   ${r.name} (${r.url}): ${r.cite}`).join('\n')
         ]);
@@ -48342,6 +48362,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         document.getElementById('clbCancerWikiBtn')?.addEventListener('click', () => this.openCancerTypeWiki());
         document.getElementById('clbVirusBtn')?.addEventListener('click', () => this.openVirusRnaPanel());
         this._initSectionNav();
+        this._addCopyLinkButtons();
         {
             const vm = document.getElementById('virModal');
             const close = () => { if (vm) vm.style.display = 'none'; };
@@ -55248,6 +55269,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             (this._gbAntiCache ||= new Map()).set(gene, hits.slice(-10).reverse().filter(h => h.r < 0).map(h => ({ ...h, p: this._pearsonP(h.r, h.n) })));
         }
         await reactomeReady;
+        await this._loadComplexes();
         const anti = this._gbAntiCache?.get(gene) || [];
         if (this._gbGene !== gene) return;
         const card = document.getElementById('gbRelCard');
@@ -55268,9 +55290,10 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             if (!list.length) return '';
             const known = list.map(h => this._gbKnownLink(gene, h.gene));
             const nCx = known.filter(k => k?.kind === 'complex').length, nPw = known.filter(k => k?.kind === 'pathway').length;
+            const tag = (kind) => `<span class="gb-tag gb-tag-${kind}" style="margin-left:0;">${kind}</span>`;
             const knownLine = `<div class="gb-m" style="margin:-2px 0 4px;">${nCx + nPw
-                ? `Known partners among them: ${[nCx ? `${nCx} in the same complex` : '', nPw ? `${nPw} in a shared pathway` : ''].filter(Boolean).join(', ')} (tagged); the rest are links found only in the data.`
-                : 'None is a known complex or pathway partner: every link here comes from the data alone.'}</div>`;
+                ? `${[nCx ? tag('complex') : '', nPw ? tag('pathway') : ''].filter(Boolean).join(' ')} already known to work with ${g}; the others are new leads.`
+                : `None is a known complex or pathway partner of ${g}.`}</div>`;
             const ns = list.map(h => h.n), nA = Math.min(...ns), nB = Math.max(...ns);
             const table = this._gbTable(['Gene', `r <span class="gb-th-note">gray: weak, below 0.3</span>`, 'p', ''], list.map(h => [
                     `<a href="#" data-gb-gene="${this.esc(h.gene)}" class="gb-cl">${this.gi(h.gene)}</a>${this._gbKnownTag(gene, h.gene)}`,
@@ -55285,7 +55308,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             const scheme = this._gbRelSchematic(gene, list, corum, neg);
             const fig = `<div id="gbRelFig${neg ? 'Neg' : ''}" style="background:#fff;">${scheme}</div>`;
             const figCap = `<div class="gb-m" style="display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; margin-top:3px;">`
-                + `<span>Click a line for the correlation plot, a gene for its gene effect. A ringed gene is also a known partner.</span>`
+                + `<span>Thicker line: stronger correlation. Click a line for the correlation plot, a gene for its gene effect.</span>`
                 + `<button class="btn btn-outline btn-sm mobile-hide" data-gb-act="copy-relfig${neg ? '-neg' : ''}" style="font-size:10px; padding:1px 8px; margin-left:auto;" title="Copy this figure as an image">Copy figure</button></div>`;
             return `<div data-gb-codep="${neg ? 'neg' : 'pos'}"${neg ? ' hidden' : ''}>${knownLine}<div class="gb-relgrid"><div class="gb-relleft">${table}</div><div class="gb-relfig">${fig}</div><div class="gb-relleft">${tableCap}</div><div class="gb-relfig">${figCap}</div></div></div>`;
         };
@@ -55293,7 +55316,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             + `<button class="gb-scatter-btn gb-xtab on" data-gb-codep-tab="pos">Positive r <span class="gb-m" style="color:inherit; font-weight:400;">(co-dependent)</span></button>`
             + (anti.length ? `<button class="gb-scatter-btn gb-xtab" data-gb-codep-tab="neg">Negative r <span class="gb-m" style="color:inherit; font-weight:400;">(opposite)</span></button>` : '')
             + `</div>` : '';
-        const coHead = top.length ? `<div class="gb-sub gb-part gb-part-first">Co-dependencies <span class="gb-m">(${nDep >= 10 ? `positive: lines that depend on ${g} also depend on these; negative: they depend on these less` : `genes whose gene effect varies with ${g}'s; few lines depend on ${g}, so this is shared variation rather than shared dependency`})</span></div>` + coTabs
+        const coHead = top.length ? `<div class="gb-sub gb-part gb-part-first">Co-dependencies <span class="gb-m">(${nDep >= 10 ? `genes the same cell lines depend on` : `genes whose gene effect varies with ${g}'s; few lines depend on ${g}, so this is shared variation rather than shared dependency`})</span></div>` + coTabs
             : `<div class="gb-sub gb-part gb-part-first">Co-dependencies</div><div class="gb-m">${s.geVals.length < 100 ? `None listed: ${g} was screened in only ${s.geVals.length} lines, and a co-dependency needs at least 100 lines screened for both genes.` : 'No gene correlates positively with it.'}</div>`;
         const coBlocks = block(top, false) + block(anti, true);
         // Named sets the app already curates (cancer pathway panel, complexes,
@@ -55307,10 +55330,12 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 + (x.note ? `<div class="gb-m" style="margin:1px 0 3px;">${this._italicizeGenesInHtml(this.esc(x.note))}</div>` : '')
                 + `<div class="gb-chips">${list(x.genes, 24)}</div></div>`).join('') + `</details>` : '';
         const db = '';
-        const body = this._gbDesc(`Genes linked to ${g} by the data (co-dependencies: their gene effect rises and falls with ${g}'s across the cell lines) and by prior knowledge (the same complex or pathway). Click a gene to open it here, hover for a summary.`)
+        const band = (n, title, note, extra = '') => `<div class="gb-band"><span class="gb-band-n">${n}</span><span class="gb-band-t">${title}</span><span class="gb-m">${note}</span>${extra}</div>`;
+        const body = band(1, 'Found in the data', `genes that rise and fall with ${g} across the cell lines`)
             + coHead
             + coBlocks
             + `<div id="gbExprCorr">${this._gbLoading('Comparing with every gene’s mRNA...')}</div>`
+            + band(2, 'Known biology', `complexes and pathways that contain ${g}`, `<span id="gbCpxBasis" class="gb-band-ctl"></span>`)
             + `<div id="gbCpxBox">${this._gbLoading('Loading protein complexes and pathways...')}</div>`
             + sets + db
             + `<div id="gbMouseRow"></div>`;
@@ -55348,6 +55373,8 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
     // What prior knowledge links two genes: the same CORUM complex, else a
     // shared curated pathway / complex list, else a shared Reactome pathway.
     _gbKnownLink(gene, other) {
+        const cp = (this._complexData?.complexes || []).find(c => c.genes.includes(gene) && c.genes.includes(other));
+        if (cp) return { kind: 'complex', why: `Both in ${cp.name} (EBI Complex Portal)` };
         if ((this.corumPartners?.partners?.[gene] || []).includes(other)) return { kind: 'complex', why: 'In the same protein complex (CORUM)' };
         const set = (this._gbNamedCache || []).find(x => x.genes.includes(other));
         if (set) return { kind: 'pathway', why: `Both in ${set.name} (${set.kind})` };
@@ -55641,13 +55668,13 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 + `<div class="gb-cpx-dep">${c.dep.html}</div>`
                 + `<div class="gb-chips">${byR(c.genes).map(x => this._gbRChip(gene, x, basis)).join('')}</div></div>`;
             const cpxHtml = cpx.length
-                ? `<div class="gb-sub gb-part">Protein complexes <span class="gb-m">(${cpx.length} named complex${cpx.length === 1 ? '' : 'es'} containing ${g}, EBI Complex Portal)</span></div>`
+                ? `<div class="gb-sub gb-part gb-part-first">Protein complexes <span class="gb-m">(${cpx.length} named complex${cpx.length === 1 ? '' : 'es'} containing ${g}, EBI Complex Portal)</span></div>`
                     + `<div class="gb-m" style="margin:0 0 4px;">The number on each protein is how closely its ${mr ? 'mRNA' : 'gene effect'} follows ${g}'s across the cell lines (r; <span style="background:rgba(37,99,235,.35); padding:0 3px; border-radius:3px;">blue</span> together, <span style="background:rgba(220,38,38,.3); padding:0 3px; border-radius:3px;">red</span> opposite). ${mr
                         ? `Members of a complex made as one unit tend to be co-expressed; a member that does not follow may be made in excess, shared with another complex, or regulated on its own. Most co-expressed complexes first.`
                         : `Members of a complex that works as one unit tend to be co-dependent; a member that does not follow may have another role, a redundant paralog, or too little effect to measure. Most co-dependent complexes first.`}</div>`
                     + cpx.slice(0, SHOW).map(card).join('')
                     + (cpx.length > SHOW ? `<details class="gb-details"><summary>${cpx.length - SHOW} more complex${cpx.length - SHOW === 1 ? '' : 'es'}</summary>${cpx.slice(SHOW).map(card).join('')}</details>` : '')
-                : `<div class="gb-sub gb-part">Protein complexes</div><div class="gb-m">${corum.length
+                : `<div class="gb-sub gb-part gb-part-first">Protein complexes</div><div class="gb-m">${corum.length
                     ? `No named complex in EBI Complex Portal contains ${g}; its CORUM complex partners are listed below.`
                     : this.corumPartners?.partners
                         ? `Neither EBI Complex Portal nor CORUM records ${g} as part of a protein complex.`
@@ -55679,21 +55706,22 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 + `<div class="gb-actions"><button class="btn btn-outline btn-sm" data-gb-act="net-corum" title="Run Gene set analysis on ${this.esc(gene)} and its CORUM complex partners">Network of these</button>`
                 + (this._hasHeatmap() ? `<button class="btn btn-outline btn-sm" data-gb-act="hm-corum" title="Show ${this.esc(gene)} and its CORUM complex partners as a heatmap">Heatmap of these</button>` : '') + `</div>`
                 + `</details>` : '';
-            const tabs = withTabs ? `<div class="gb-xtabs">`
-                + `<span class="gb-m" style="align-self:center;">Number on each gene:</span>`
+            const tabs = withTabs ? `<span class="gb-m">Number on each gene:</span>`
                 + `<button class="gb-scatter-btn gb-xtab${mr ? '' : ' on'}" data-gb-cpx-basis="ge" title="How closely each member's gene effect follows ${this.esc(gene)}'s across the cell lines">Gene effect <span style="font-weight:400;">(co-dependency)</span></button>`
-                + `<button class="gb-scatter-btn gb-xtab${mr ? ' on' : ''}" data-gb-cpx-basis="mrna" title="How closely each member's mRNA follows ${this.esc(gene)}'s across the cell lines">mRNA <span style="font-weight:400;">(co-expression)</span></button>`
-                + `</div>` : '';
-            box.innerHTML = tabs + cpxHtml + db + pwHtml;
+                + `<button class="gb-scatter-btn gb-xtab${mr ? ' on' : ''}" data-gb-cpx-basis="mrna" title="How closely each member's mRNA follows ${this.esc(gene)}'s across the cell lines">mRNA <span style="font-weight:400;">(co-expression)</span></button>` : '';
+            const ctl = document.getElementById('gbCpxBasis');
+            if (ctl) ctl.innerHTML = tabs;
+            box.innerHTML = cpxHtml + db + pwHtml;
         };
         const allGenes = () => [...new Set([...cpxAll.flatMap(c => c.genes), ...pws.flatMap(p => p.genes), ...corum])];
         const haveE = () => !!(this.expressionLoaded && this.expressionGeneIndex?.has(gene) && this.expressionData);
         if (haveE()) this._gbExprRSet(gene, allGenes());
         draw(haveE() && this._gbCpxBasis === 'mrna' ? 'mrna' : 'ge', haveE());
         // The box element outlives every redraw, so the switch is bound once.
-        box.addEventListener('click', (e) => {
+        const ctlBox = document.getElementById('gbCpxBasis');
+        (ctlBox || box).addEventListener('click', (e) => {
             const b = e.target.closest('[data-gb-cpx-basis]');
-            if (!b || !box.contains(b)) return;
+            if (!b) return;
             this._gbCpxBasis = b.dataset.gbCpxBasis;
             const open = [...box.querySelectorAll('details')].map(x => x.open);
             draw(this._gbCpxBasis, true);
@@ -55743,11 +55771,11 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         return out;
     }
 
-    // Co-dependencies in a column on the right (sorted by r), complex
-    // partners on the left, the gene in the middle; curved links leave it
-    // sideways so no line crosses a name. Network colors: green nodes with
-    // a dark outline, blue links thicker for higher r, dashed gray for CORUM.
-    // A link opens the correlation plot, a gene its gene effect view.
+    // The gene on the left, its co-dependencies in a column on the right
+    // (sorted by r, as in the table beside it); curved links so no line
+    // crosses a name, thicker for higher r. A known partner carries the
+    // table's own tag. A link opens the correlation plot, a gene its gene
+    // effect view.
     // An r value in a related-genes table; below 0.3 either way it is gray,
     // a weak correlation.
     _gbRCell(r) {
@@ -55757,48 +55785,40 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
     }
 
     _gbRelSchematic(gene, top, corum, neg = false) {
-        const cset = new Set(corum);
-        const right = top.slice(0, 10).map(h => ({ g: h.gene, r: h.r, cx: cset.has(h.gene), known: this._gbKnownLink(gene, h.gene) }));
-        const leftAll = corum.filter(x => !right.some(n => n.g === x));
-        const left = leftAll.slice(0, 10).map(g => ({ g, r: null, cx: true }));
-        const extra = leftAll.length - left.length;
-        if (!right.length && !left.length) return '';
-        const rowH = 25, head = 26, rows = Math.max(right.length, left.length, 3);
-        const W = 560, H = head + rows * rowH + 8 + (extra ? 14 : 0), cx = W / 2, cy = head + (rows * rowH) / 2;
-        const colX = 128, font = 'Arial, sans-serif';
-        const rs = right.map(n => Math.abs(n.r)), rMin = rs.length ? Math.min(...rs) : 0, rMax = rs.length ? Math.max(...rs) : 1;
+        const right = top.slice(0, 10).map(h => ({ g: h.gene, r: h.r, known: this._gbKnownLink(gene, h.gene) }));
+        if (!right.length) return '';
+        const rowH = 25, head = 26, rows = Math.max(right.length, 3);
+        const W = 460, H = head + rows * rowH + 8, cx = 110, cy = head + (rows * rowH) / 2;
+        const colX = 150, font = 'Arial, sans-serif';
+        const rs = right.map(n => Math.abs(n.r)), rMin = Math.min(...rs), rMax = Math.max(...rs);
         const edgeCol = neg ? '#e53e3e' : '#3182ce', rCol = neg ? '#c53030' : '#2b6cb0';
-        const ys = (list) => list.map((_, i) => head + rowH / 2 + i * rowH + (rows - list.length) * rowH / 2);
         let links = '', nodes = '';
-        const side = (list, dir) => ys(list).forEach((y, i) => {
-            const n = list[i], x = cx + dir * colX;
-            const x0 = cx + dir * 16, x1 = x - dir * 8;
-            const d = `M${x0},${cy} C${(x0 + dir * 60).toFixed(1)},${cy} ${(x1 - dir * 60).toFixed(1)},${y.toFixed(1)} ${x1},${y.toFixed(1)}`;
-            const co = n.r !== null;
-            const w = co ? 1.4 + 3.2 * (Math.abs(n.r) - rMin) / ((rMax - rMin) || 1) : 1.4;
-            const what = co ? `r = ${n.r.toFixed(2)}${n.known ? `; ${n.known.why.charAt(0).toLowerCase() + n.known.why.slice(1)}` : ''}` : 'same complex (CORUM)';
+        right.forEach((n, i) => {
+            const y = head + rowH / 2 + i * rowH + (rows - right.length) * rowH / 2, x = cx + colX;
+            const x0 = cx + 16, x1 = x - 8;
+            const d = `M${x0},${cy} C${(x0 + 70).toFixed(1)},${cy} ${(x1 - 70).toFixed(1)},${y.toFixed(1)} ${x1},${y.toFixed(1)}`;
+            const w = 1.4 + 3.2 * (Math.abs(n.r) - rMin) / ((rMax - rMin) || 1);
+            const weak = Math.abs(n.r) < 0.3;
+            const what = `r = ${n.r.toFixed(2)}${n.known ? `; ${n.known.why.charAt(0).toLowerCase() + n.known.why.slice(1)}` : ''}`;
             links += `<g class="gb-edge" data-gb-edge="${this.esc(n.g)}" style="cursor:pointer;"><title>${this.esc(gene)} and ${this.esc(n.g)}: ${what}. Click to open their correlation plot.</title>`
-                + `<path class="gb-edge-line" d="${d}" fill="none" stroke="${co ? (Math.abs(n.r) < 0.3 ? '#cbd5e1' : edgeCol) : '#9ca3af'}" stroke-width="${w.toFixed(1)}"${co ? '' : ' stroke-dasharray="4 3"'}/>`
+                + `<path class="gb-edge-line" d="${d}" fill="none" stroke="${weak ? '#cbd5e1' : edgeCol}" stroke-width="${w.toFixed(1)}"/>`
                 + `<path d="${d}" fill="none" stroke="transparent" stroke-width="12"/></g>`;
-            const filled = co;
-            const tx = x + dir * 13, anchor = dir > 0 ? 'start' : 'end';
+            // Same pill as the table's tag, after the r value.
+            const nameW = n.g.length * 7.4, rX = x + 13 + nameW + 6, pillX = rX + 28;
+            const cxk = n.known?.kind === 'complex';
+            const pill = n.known ? `<rect x="${pillX.toFixed(1)}" y="${(y - 7).toFixed(1)}" width="${cxk ? 46 : 48}" height="14" rx="7" fill="${cxk ? '#f3faee' : '#f3f4f6'}" stroke="${cxk ? '#6ba544' : '#d1d5db'}"/>`
+                + `<text x="${(pillX + (cxk ? 23 : 24)).toFixed(1)}" y="${(y + 3.3).toFixed(1)}" text-anchor="middle" font-size="9.5" font-family="${font}" fill="${cxk ? '#3f6b25' : '#4b5563'}">${n.known.kind}</text>` : '';
             nodes += `<g class="gb-node" data-gb-node="${this.esc(n.g)}" style="cursor:pointer;"><title>${this.esc(n.g)}: click for its gene effect, Shift-click to open it here</title>`
-                + (n.known && filled ? `<circle cx="${x}" cy="${y.toFixed(1)}" r="11" fill="none" stroke="${n.known.kind === 'complex' ? '#6ba544' : '#9ca3af'}" stroke-width="1.6" stroke-dasharray="3 2"/>` : '')
-                + `<circle cx="${x}" cy="${y.toFixed(1)}" r="7.5" fill="${filled ? '#6ba544' : '#ffffff'}" stroke="${filled ? '#000000' : '#6ba544'}" stroke-width="${filled ? 1.2 : 2}"/>`
-                + `<text x="${tx}" y="${(y + 4).toFixed(1)}" text-anchor="${anchor}" font-size="12" font-family="${font}" fill="#333333"><tspan font-style="italic">${this.esc(n.g)}</tspan>`
-                + (co ? `<tspan dx="6" font-size="10.5" fill="${Math.abs(n.r) < 0.3 ? '#9ca3af' : rCol}">${n.r.toFixed(2)}</tspan>` : '')
-                + (co && n.known ? `<tspan dx="5" font-size="9.5" fill="${n.known.kind === 'complex' ? '#3f6b25' : '#6b7280'}">${n.known.kind}</tspan>` : '')
-                + `</text></g>`;
+                + `<circle cx="${x}" cy="${y.toFixed(1)}" r="7.5" fill="#6ba544" stroke="#000000" stroke-width="1.2"/>`
+                + `<text x="${x + 13}" y="${(y + 4).toFixed(1)}" font-size="12" font-family="${font}" fill="#333333" font-style="italic" textLength="${nameW.toFixed(1)}" lengthAdjust="spacingAndGlyphs">${this.esc(n.g)}</text>`
+                + `<text x="${rX.toFixed(1)}" y="${(y + 4).toFixed(1)}" font-size="10.5" font-family="${font}" fill="${weak ? '#9ca3af' : rCol}">${n.r.toFixed(2)}</text>`
+                + pill + `</g>`;
         });
-        side(right, 1);
-        side(left, -1);
-        const heads = (right.length ? `<text x="${cx + colX - 8}" y="14" font-size="10.5" fill="#6b7280" font-family="${font}">${neg ? 'Opposite dependency (r)' : 'Co-dependency (r)'}</text>` : '')
-            + (left.length ? `<text x="${cx - colX + 8}" y="14" text-anchor="end" font-size="10.5" fill="#6b7280" font-family="${font}">Same protein complex</text>` : '')
-            + (extra ? `<text x="${cx - colX + 8}" y="${H - 6}" text-anchor="end" font-size="10.5" fill="#6b7280" font-family="${font}">+${extra} more (listed below)</text>` : '');
+        const heads = `<text x="${cx + colX - 8}" y="14" font-size="10.5" fill="#6b7280" font-family="${font}">${neg ? 'Opposite dependency' : 'Co-dependent gene'}, r</text>`;
         const center = `<g class="gb-node" data-gb-node="${this.esc(gene)}" style="cursor:pointer;"><title>${this.esc(gene)}: click for its gene effect</title>`
             + `<circle cx="${cx}" cy="${cy}" r="14" fill="#6ba544" stroke="#000000" stroke-width="1.6"/>`
-            + `<text x="${cx}" y="${cy - 21}" text-anchor="middle" font-size="14" font-weight="700" font-style="italic" fill="#333333" font-family="${font}">${this.esc(gene)}</text></g>`;
-        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px; display:block;" role="img" aria-label="${this.esc(gene)} with its co-dependencies and complex partners">${heads}${links}${center}${nodes}</svg>`;
+            + `<text x="${cx - 22}" y="${cy + 5}" text-anchor="end" font-size="14" font-weight="700" font-style="italic" fill="#333333" font-family="${font}">${this.esc(gene)}</text></g>`;
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px; display:block;" role="img" aria-label="${this.esc(gene)} and its ${neg ? 'opposite dependencies' : 'co-dependencies'}">${heads}${links}${center}${nodes}</svg>`;
     }
 
     // Hand-offs from the cards to the rest of the app, each through the
