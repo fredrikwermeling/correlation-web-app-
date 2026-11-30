@@ -46380,6 +46380,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const syncLabel = () => {
             const opt = select.options[select.selectedIndex];
             labelEl.textContent = opt ? opt.textContent : '';
+            // An empty "Pick one..." option is a prompt: gray, like a placeholder.
+            labelEl.classList.toggle('is-prompt', !!opt && opt.value === '' && /^[^+].*\.\.\.$/.test(opt.textContent.trim()));
             btn.disabled = select.disabled;
         };
         syncLabel();
