@@ -53864,8 +53864,9 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
     // The key under the transcript menu: what each tag means for trusting it.
     _gbTxKey(st) {
         const row = (k, v) => `<tr><td style="padding:2px 10px 2px 0; white-space:nowrap; vertical-align:top; font-weight:600; color:#374151;">${k}</td><td style="padding:2px 0; color:#4b5563;">${v}</td></tr>`;
-        return `<div style="margin-top:6px; padding:7px 10px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px; font-size:11px; line-height:1.45;">`
-            + `<div style="font-weight:600; color:#3f6b25; margin-bottom:3px;">How to read this list</div><table style="border-collapse:collapse;">`
+        return `<details class="gb-details" style="margin-top:4px;"${st?.noTsl ? ' open' : ''}><summary>How to read this list</summary>`
+            + `<div style="margin-top:4px; padding:7px 10px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px; font-size:11px; line-height:1.45;">`
+            + `<table style="border-collapse:collapse;">`
             + row('MANE Select', 'The reference transcript that NCBI and Ensembl agree on. Use it unless you have a reason not to.')
             + row('TSL 1 to 5', 'Transcript support level: how well RNA evidence backs the whole transcript. TSL 1: a full-length mRNA matches every exon junction (well supported). TSL 2: supported, with a caveat. TSL 3: only short RNA fragments. TSL 4 and 5: weak or no support for the transcript as a whole.')
             + row('not scored', 'Added after the support levels were computed, so it has no TSL. This is not a low score: a curator built it from evidence, but its support has not been rated.')
@@ -53873,7 +53874,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             + row('alt. start', 'The protein starts at a different start codon than the reference, so its beginning (N-terminus) differs.')
             + row('Order', 'Reference first, then scored transcripts from best to worst, then unscored ones by protein length. The same length (e.g. 303 aa) does not mean an identical protein, and many transcripts differ only in their untranslated ends.')
             + (st?.noTsl ? row('This time', 'Ensembl did not return the support levels, so no transcript here carries a TSL and the order falls back to protein length. Reopening the gene usually gets them.') : '')
-            + `</table><div style="margin-top:4px; color:#6b7280;">Sources: <a href="https://www.ensembl.org/info/genome/genebuild/transcript_quality_tags.html" target="_blank" rel="noopener" style="color:#3730a3;">Ensembl transcript support levels &#8599;</a> · <a href="https://www.gencodegenes.org/" target="_blank" rel="noopener" style="color:#3730a3;">GENCODE (basic set, long-read models) &#8599;</a> · <a href="https://www.ncbi.nlm.nih.gov/refseq/MANE/" target="_blank" rel="noopener" style="color:#3730a3;">MANE &#8599;</a>. Read live from the Ensembl REST API; see Methods.</div></div>`;
+            + `</table><div style="margin-top:4px; color:#6b7280;">Sources: <a href="https://www.ensembl.org/info/genome/genebuild/transcript_quality_tags.html" target="_blank" rel="noopener" style="color:#3730a3;">Ensembl transcript support levels &#8599;</a> · <a href="https://www.gencodegenes.org/" target="_blank" rel="noopener" style="color:#3730a3;">GENCODE (basic set, long-read models) &#8599;</a> · <a href="https://www.ncbi.nlm.nih.gov/refseq/MANE/" target="_blank" rel="noopener" style="color:#3730a3;">MANE &#8599;</a>. Read live from the Ensembl REST API; see Methods.</div></div></details>`;
     }
 
     // UCSC Genome Browser on a region with the GENCODE track (every
@@ -54015,7 +54016,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 + `<div class="gb-m">Protein positions where DepMap calls recurrent hotspot mutations, with the number of cell lines carrying one; the red marks in the figure.</div>`) : '',
         ].join('');
         const btn = (k, txt, title) => `<button class="btn btn-outline btn-sm" data-gb-act="${k}" title="${title}">${txt}</button>`;
-        return this._gbDesc('The exons of one transcript, read from 5′ to 3′. Tall boxes are protein-coding, low boxes untranslated (UTR); exons are to scale, introns shortened.' + (hot.length ? ' Red marks are hotspot codons, sized by how many cell lines carry a change there.' : '') + ' A gene can be read into several transcripts. Shown first is its MANE Select transcript (Matched Annotation from NCBI and EMBL-EBI): the one reference version of each gene that NCBI and Ensembl agree on, and the one clinical variant reports use.')
+        return this._gbDesc('The exons of one transcript, read from 5′ to 3′. Tall boxes are protein-coding, low boxes untranslated (UTR); exons are to scale, introns shortened.' + (hot.length ? ' Red marks are hotspot codons, sized by how many cell lines carry a change there.' : ''))
             + `<div class="gb-kv" style="align-items:flex-start;"><span class="gb-kv-l" style="padding-top:4px;">Transcript shown</span><span class="gb-kv-v"><select id="gbTxSelect" data-filter-placeholder="Filter by name, exons, length or tag" class="form-control" style="font-size:11px; padding:2px 6px; max-width:460px;">${opts}</select>`
             + (st.transcripts.length > 1 ? this._gbTxKey(st) : '')
             + `</span></div>`
