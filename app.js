@@ -44731,7 +44731,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         modal.scrollTop = 0;
         if (!V) { body.innerHTML = this._gbDesc('Viral RNA data not loaded.'); return; }
         const listed = this._clbVisibleCellLines || [];
-        const onlyListed = !!this._virOnlyListed && listed.length;
+        const onlyListed = !!this._virOnlyListed && listed.length > 0 && listed.length < this.metadata.cellLines.length;
         const scope = new Set(onlyListed ? listed : Object.keys(V.byCellLine));
         const ids = [...scope].filter(id => V.byCellLine[id]);
         const rows = new Map();
@@ -44746,18 +44746,51 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const rec = recBy.get(k) || new Set();
             const agree = list.filter(([id]) => rec.has(id)).length;
             list.sort((a, b) => b[1].rpm - a[1].rpm);
-            return [`<b>${this.esc(this._virusRnaLabel(k))}</b>${V.viruses[k]?.note ? `<div class="gb-m">${this.esc(V.viruses[k].note)}</div>` : ''}`,
-                `<b>${list.filter(([, x]) => x.level !== 'low').length}</b>${list.some(([, x]) => x.level === 'low') ? ` <span class="gb-m">+ ${list.filter(([, x]) => x.level === 'low').length} low</span>` : ''}`, `${agree} of ${rec.size}`,
+            const nLow = list.filter(([id, x]) => x.level === 'low' && !rec.has(id)).length, nClear = list.length - nLow;
+            const open = (what, n, txt) => `<a href="#" data-vir-open="${this.esc(k)}" data-vir-what="${what}" title="List ${n === 1 ? 'this cell line' : `these ${n} cell lines`} in the Cell Line Browser" style="color:#3730a3;">${txt}</a>`;
+            return [`${open(nClear ? 'clear' : 'low', nClear || nLow, `<b>${this.esc(this._virusRnaLabel(k))}</b>`)}${V.viruses[k]?.note ? `<div class="gb-m">${this.esc(V.viruses[k].note)}</div>` : ''}`,
+                `<span style="white-space:nowrap;">${nClear ? open('clear', nClear, `<b>${nClear}</b>`) : '<b>0</b>'}${nLow ? ` <span class="gb-m">+ ${open('low', nLow, `${nLow} low`)}</span>` : ''}</span>`, `${agree} of ${rec.size}`,
                 list.slice(0, 40).map(([id, x]) => link(id, x, rec.has(id))).join(', ') + (list.length > 40 ? ` <span class="gb-m">and ${list.length - 40} more</span>` : '')];
         });
         const missed = [];
         for (const [k, set] of recBy) for (const id of set) if (!V.byCellLine[id]?.v?.[k]?.detected) missed.push(`${this.esc(this.getCellLineName(id) || id)} <span class="gb-m">(${this.esc(this._virusRnaLabel(k))})</span>`);
-        body.innerHTML = this._gbDesc(`Reads in each cell line's RNA-seq that did not match the human genome, checked against 18 viruses and one mycoplasma. ${this.esc(V.modeNote)} Detected means at least ${V.thresholds.reads} reads, ${V.thresholds.rpm} per million unmapped reads and reads across at least ${Math.round(V.thresholds.breadth * 100)}% of the genome. Strong is at least 1,000 per million and moderate at least 300; a real infection is usually strong (the XMRV-producing 22Rv1: about 350,000 per million). Low levels, in gray, can be carry-over from another sample sequenced in the same run, unless Cellosaurus also records the virus. Hover a cell line for its numbers; click it for its Wiki.`)
-            + `<label class="gb-m" style="display:inline-flex; gap:5px; align-items:center; font-size:11px; margin-bottom:6px;"><input type="checkbox" data-vir-listed ${onlyListed ? 'checked' : ''} ${listed.length ? '' : 'disabled'}> Only the ${listed.length.toLocaleString()} cell lines listed in the browser</label>`
-            + `<div class="gb-verdict"><b>${clear.size} of ${ids.length.toLocaleString()}</b> measured cell lines carry viral RNA at a moderate or strong level (or a low level Cellosaurus confirms)${anyHit.size > clear.size ? `; ${anyHit.size - clear.size} more show only low-level reads, which can be carry-over` : ''}. <span class="gb-m">${((onlyListed ? listed.length : this.metadata.cellLines.length) - ids.length).toLocaleString()} ${onlyListed ? 'listed ' : ''}cell lines have no public RNA-seq file and were not measured.</span></div>`
-            + (table.length ? this._gbTable(['Virus', 'Cell lines', 'Cellosaurus records found', 'Cell lines'], table).replace('gb-table"', 'gb-table gb-table-left"') : '<div class="gb-empty">No virus detected in these cell lines.</div>')
+        const total = this.metadata.cellLines.length, narrowed = listed.length > 0 && listed.length < total;
+        const unmeasured = (onlyListed ? listed.length : total) - ids.length;
+        this._virRows = rows; this._virRecBy = recBy;
+        body.innerHTML = this._gbDesc(`RNA-seq reads that did not match the human genome were checked against 18 viruses and one mycoplasma. ${Object.keys(V.byCellLine).length.toLocaleString()} of the ${total.toLocaleString()} cell lines have a public RNA-seq file; the others could not be checked.`)
+            + `<ul class="gb-desc" style="margin:0 0 8px; padding-left:18px;">`
+            + `<li><b>Strong or moderate</b> (at least 1,000 or 300 viral reads per million unmapped reads): the cell line most likely carries the virus.</li>`
+            + `<li><b style="color:#6b7280;">Low</b>, in gray: only a few viral reads. These often spill over from another sample sequenced in the same run, so a low level counts only when Cellosaurus also records the virus.</li>`
+            + `<li>${V.mode === 'sample' ? 'Only a sample of each file was checked (about 330,000 reads), so a weakly expressed virus can be missed.' : this.esc(V.modeNote)}</li>`
+            + `</ul>`
+            + this._gbDesc(`Click a virus or a count to list those cell lines in the Cell Line Browser. Click a cell line for its Wiki; hover it for its numbers.`)
+            + (narrowed ? `<label class="gb-m" style="display:inline-flex; gap:5px; align-items:center; font-size:11px; margin-bottom:6px;"><input type="checkbox" data-vir-listed ${onlyListed ? 'checked' : ''}> Only the ${listed.length.toLocaleString()} cell lines now listed in the browser</label>` : '')
+            + `<div class="gb-verdict"><b>${clear.size} of ${ids.length.toLocaleString()}</b> checked cell lines carry viral RNA${anyHit.size > clear.size ? `. ${anyHit.size - clear.size} more have only a few viral reads, most likely spillover from another sample` : ''}.${unmeasured > 0 ? ` <span class="gb-m">${unmeasured.toLocaleString()} ${onlyListed ? 'listed ' : ''}cell lines have no public RNA-seq file.</span>` : ''}</div>`
+            + (table.length ? this._gbTable(['Virus', 'Detected in', 'Cellosaurus records confirmed', 'Cell lines'], table).replace('gb-table"', 'gb-table gb-table-left"') : '<div class="gb-empty">No virus detected in these cell lines.</div>')
             + (missed.length ? `<div class="gb-sub">Recorded by Cellosaurus, not found in the RNA</div><div class="gb-m" style="font-size:11px;">${missed.join(', ')}. A latent virus can make little RNA${V.mode === 'sample' ? ', and only a sample of the reads was checked' : ''}.</div>` : '')
             + this._virusRnaSources();
+    }
+
+    // Lists one virus's cell lines in the Cell Line Browser through its
+    // pasted-list filter, so the narrowing is visible and editable there.
+    _virOpenInBrowser(key, what) {
+        const rec = this._virRecBy?.get(key) || new Set();
+        const cells = (this._virRows?.get(key) || []).filter(([id, x]) => (x.level === 'low' && !rec.has(id)) === (what === 'low')).map(([id]) => id);
+        if (!cells.length) return;
+        const vm = document.getElementById('virModal');
+        if (vm) vm.style.display = 'none';
+        const clb = document.getElementById('cellLineBrowserModal');
+        if (!clb || getComputedStyle(clb).display === 'none') this.openCellLineBrowser();
+        const box = document.getElementById('customCellLineFilterCLB');
+        if (box) box.value = cells.map(cl => this.getCellLineName(cl)).join('\n');
+        this._customCellLineFilterCLB = new Set(cells);
+        const countEl = document.getElementById('customCLFilterCountCLB');
+        if (countEl) countEl.textContent = `(${cells.length})`;
+        const label = `${cells.length} cell line${cells.length === 1 ? '' : 's'} with ${what === 'low' ? 'low-level ' : ''}${this._virusRnaLabel(key)} RNA`;
+        this._clbCustomCLStatus(label);
+        this.renderCellLineList();
+        const shown = (this._clbVisibleCellLines || []).length;
+        this.showCopyNotification?.(shown < cells.length ? `${label}: ${shown} listed, the other filters hide ${cells.length - shown}.` : `Cell Line Browser lists the ${label}.`);
     }
 
     // Where a cell line came from, and what it is a version of. Everything
@@ -48158,6 +48191,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const close = () => { if (vm) vm.style.display = 'none'; };
             document.getElementById('virCloseBtn')?.addEventListener('click', close);
             vm?.addEventListener('click', (e) => {
+                const o = e.target.closest('[data-vir-open]');
+                if (o) { e.preventDefault(); this._virOpenInBrowser(o.dataset.virOpen, o.dataset.virWhat); return; }
                 const a = e.target.closest('[data-vir-cl]');
                 if (!a) return;
                 e.preventDefault();
@@ -52624,7 +52659,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             + this._gbRow('Reference genome', `${a(`https://www.ncbi.nlm.nih.gov/nuccore/${info.acc}`, this.esc(info.acc))} <span class="gb-m">(${L ? L.toLocaleString() + ' bases, ' : ''}NCBI RefSeq)</span>`)
             + (info.note ? this._gbRow('Note', `<span class="gb-m" style="font-size:11px;">${this.esc(info.note)}</span>`) : '')
             + this._gbRow('Cellosaurus records', rec.length ? `${rec.length} cell line${rec.length === 1 ? '' : 's'} recorded as transformed by it` : 'none in the cohort');
-        const verdict = `<div class="gb-verdict"><b>${nClear}</b> of ${nMeas.toLocaleString()} measured cell lines carry ${this.esc(key)} RNA at a moderate or strong level (or a low level Cellosaurus confirms)${pos.length > nClear ? `; ${pos.length - nClear} more show low-level reads that can be carry-over` : ''}. <span class="gb-m">${(ids.length - nMeas).toLocaleString()} cell lines have no public RNA-seq file.</span></div>`;
+        const verdict = `<div class="gb-verdict"><b>${nClear}</b> of ${nMeas.toLocaleString()} measured cell lines carry ${this.esc(key)} RNA${pos.length > nClear ? `. ${pos.length - nClear} more have only a few reads, most likely spillover from another sample` : ''}. <span class="gb-m">${(ids.length - nMeas).toLocaleString()} cell lines have no public RNA-seq file.</span></div>`;
         const level = (x) => x.level ? x.level.charAt(0).toUpperCase() + x.level.slice(1) : '';
         const rows = pos.slice(0, 60).map(id => { const x = meas(id).v[key]; const r = rec.includes(id);
             return [this._gbClLink(id), `<span class="gb-m">${this.esc(lin[id] || '')}</span>`, `<span style="${x.level === 'low' && !r ? 'color:#9ca3af;' : 'font-weight:600;'}">${level(x)}</span>`, x.rpm.toLocaleString(), `${Math.round(x.breadth * 100)}%`, r ? 'Recorded' : '<span class="gb-m">no record</span>']; });
