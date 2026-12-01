@@ -40768,9 +40768,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // Marked only when the cell line stands apart from its own type; a
         // trait its whole subtype shares is stated plainly, without color.
         const sTx = !txr?.like ? ''
-            : txr.s === 'other' ? `<span style="color:#92400e;">Its gene expression is closest to <b>${this.esc(txr.like)}</b> cell lines, unlike most cell lines of its type.</span>`
-            : txr.s === 'sub' && txr.why === 'common' ? `<span style="color:#6b7280;">Gene expression closest to ${this.esc(txr.like)} cell lines, as for several cell lines of its type.</span>`
-            : txr.s === 'sub' ? `<span style="color:#6b7280;">Gene expression closest to ${this.esc(txr.like)} cell lines.</span>` : '';
+            : txr.s === 'other' ? `<span style="color:#92400e;">Its gene expression is closest to <b>${this.esc(txr.likeWords)}</b>, unlike most cell lines of its type.</span>`
+            : txr.s === 'sub' && txr.why === 'common' ? `<span style="color:#6b7280;">Gene expression closest to ${this.esc(txr.likeWords)}, as for several cell lines of its type.</span>`
+            : txr.s === 'sub' ? `<span style="color:#6b7280;">Gene expression closest to ${this.esc(txr.likeWords)}.</span>` : '';
         const bodyText = [sTx, s2, s2b, s3, s4].filter(Boolean).join(' ');
         return warn + (bodyText
             ? `${s1} ${bodyText}`
@@ -48800,6 +48800,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         document.getElementById('clbUmapRankBtn')?.addEventListener('click', () => this.rankUmapGeneClasses());
         document.getElementById('clbUmapClearLabelsBtn')?.addEventListener('click', () => this._clearUmapLabels());
         document.getElementById('clbUmapLabelTopBtn')?.addEventListener('click', () => this._labelUmapMostUsed(15));
+        document.getElementById('clbUmapLabelName')?.addEventListener('change', (e) => { if (this._labelUmapByName(e.target.value)) e.target.value = ''; });
         document.getElementById('clbUmapClusterGroupBy')?.addEventListener('change', () => {
             // Different grouping renders a different set of rows, drop any
             // active highlight from the old mode so the plot doesn't keep a
@@ -49885,8 +49886,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 ? `<span style="cursor:help; font-size:10px; opacity:0.75;" title="${this.esc(this._virusTitle(cl))}">&#129440;</span>`
                 : '';
             // Gene expression closer to another tissue than the annotated one.
-            const txr = this.txIdentity?.byCellLine?.[cl];
-            const txNote = txr?.s === 'other' && txr.like ? `Gene expression closest to ${txr.like} cell lines, unlike most cell lines of its type` : '';
+            const txr = this.txIdentity?.byCellLine?.[cl]?.s === 'other' ? this._txIdentityOf(cl) : null;
+            const txNote = txr?.like ? `Gene expression closest to ${txr.likeWords}, unlike most cell lines of its type` : '';
             const txStr = txNote
                 ? `<span style="color:#b45309; cursor:help; font-weight:700;" title="${this.esc(txNote)}: its five most similar cell lines by whole transcriptome are all from other tissues, while ${txr?.peers ? `${txr.peers - (txr.peersApart || 0)} of the ${txr.peers} other cell lines of its subtype` : 'most cell lines of its subtype'} do look like their tissue. Worth checking; not proof of a wrong label.">&#8776;</span>`
                 : '';
@@ -56821,7 +56822,28 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         const tis = this.getCellLineLineage(id) || 'Unknown';
         const tally = new Map();
         for (const [nid] of rec.nn) { const t = this.getCellLineLineage(nid) || 'Unknown'; tally.set(t, (tally.get(t) || 0) + 1); }
-        return { ...rec, tis, own: tally.get(tis) || 0, tally: [...tally.entries()].sort((a, b) => b[1] - a[1]) };
+        const out = { ...rec, tis, own: tally.get(tis) || 0, tally: [...tally.entries()].sort((a, b) => b[1] - a[1]) };
+        out.likeWords = this._txLikeWords(out);
+        return out;
+    }
+
+    // What the most similar cell lines are, in words. When four or five of
+    // them share a kind of cancer across tissues (squamous cell carcinoma of
+    // head and neck and of esophagus), that kind says more than the tissue:
+    // "squamous cell carcinoma cell lines (Head and Neck, Esophagus/Stomach)".
+    _txLikeWords(r) {
+        if (!r?.like) return '';
+        const KINDS = [['Squamous Cell Carcinoma', 'squamous cell carcinoma'], ['Adenocarcinoma', 'adenocarcinoma'], ['Melanoma', 'melanoma'],
+            ['Neuroendocrine', 'neuroendocrine tumor'], ['Sarcoma', 'sarcoma'], ['Glioma', 'glioma'], ['Lymphoma', 'lymphoma'], ['Leukemia', 'leukemia'],
+            ['Neuroblastoma', 'neuroblastoma'], ['Mesothelioma', 'mesothelioma']];
+        const subs = r.nn.map(([nid]) => `${this.getCellLineSublineage(nid) || ''} ${this.cellLineMetadata?.oncotreeSubtype?.[nid] || ''}`);
+        for (const [word, name] of KINDS) {
+            if (subs.filter(s => s.includes(word)).length >= 4) {
+                const tissues = [...new Set(r.nn.filter((_, i) => subs[i].includes(word)).map(([nid]) => this.getCellLineLineage(nid) || 'Unknown'))];
+                return `${name} cell lines (${tissues.join(', ')})`;
+            }
+        }
+        return `${r.like} cell lines`;
     }
 
     // The group's cell lines checked against their own tissue: by whole
@@ -57001,10 +57023,10 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         if (r.s === 'unchecked') v = `<span style="color:#6b7280;">Not checked: too few cell lines of ${tis} with mRNA data.</span>`;
         else if (r.s === 'match') v = `<b style="color:#4c782e;">Looks like ${tis}:</b> ${r.own} of its five most similar cell lines ${r.own === 1 ? 'is' : 'are'} ${tis}`;
         else if (r.s === 'mixed') v = `<b style="color:#a16207;">Partly like ${this.esc(r.like)}:</b> only ${r.own} of its five most similar cell lines is ${tis}`;
-        else if (r.s === 'sub') v = `Closest to ${this.esc(r.like)}: none of its five most similar cell lines is ${tis}. ${r.why === 'common'
+        else if (r.s === 'sub') v = `Closest to ${this.esc(r.likeWords)}: none of its five most similar cell lines is ${tis}. ${r.why === 'common'
             ? `That is common for its subtype (${r.peersApart} of the ${r.peers} other cell lines are the same), so it says little about this cell line`
             : `Its subtype has only ${r.peers} other cell line${r.peers === 1 ? '' : 's'} here, too few to say what is typical for it`}`;
-        else v = `<b style="color:#92400e;">Stands apart from its type, closest to ${this.esc(r.like)}:</b> none of its five most similar cell lines is ${tis}, while ${r.peers != null ? `${r.peers - r.peersApart} of the ${r.peers} other cell lines of its subtype` : 'most cell lines of its subtype'} do look like ${tis}`;
+        else v = `<b style="color:#92400e;">Stands apart from its type, closest to ${this.esc(r.likeWords)}:</b> none of its five most similar cell lines is ${tis}, while ${r.peers != null ? `${r.peers - r.peersApart} of the ${r.peers} other cell lines of its subtype` : 'most cell lines of its subtype'} do look like ${tis}`;
         if (brief || r.s === 'unchecked') return `${v}${r.s === 'unchecked' ? '' : '.'} ${link}`;
         return `${v} <span style="color:#6b7280;">(${tissues}: ${names})</span>. ${link}<div style="font-size:10px; color:#9ca3af; margin-top:2px;">${r.s === 'other' ? 'Worth checking against the cell line\u2019s history; it can also be real biology, and is not proof of a wrong label. ' : ''}From mRNA of the 5,000 most variable genes; cell lines from the same patient are left out. Across the cohort, ${Math.round(100 * (this.txIdentity.cohortOwnTissueRate || 0))}% of cell lines look like their own tissue.</div>`;
     }
@@ -57137,7 +57159,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             ${row('Broad disease', pd && `${this.esc(pd)} ${ctwLink({ tissue: lin, subtype: pd })}`)}
             ${row('Specific subtype', sub && `${this.esc(sub)} ${get('oncotreeSubtype') ? ctwLink({ tissue: lin, subtype: pd, disease: sub }) : ''}`)}
             ${this._txIdentityOf(cellLineId) ? row('By whole transcriptome', this._txIdentityWikiHtml(cellLineId, true)) : ''}
-            ${this._txIdentityOf(cellLineId)?.s === 'other' ? `<div style="margin:6px 0 4px; padding:8px 10px; background:#fffbeb; border-left:3px solid #d97706; font-size:11px; color:#78350f;"><b>By gene expression this cell line stands apart from its own type and is closest to ${this.esc(this._txIdentityOf(cellLineId).like)} cell lines.</b> None of its five most similar cell lines by whole transcriptome is ${this.esc(lin)}, while most other cell lines of its subtype do look like ${this.esc(lin)}. That is worth checking: it may be real biology, or the cell line may be misclassified, mixed up or have changed in culture. Results grouped by tissue may place it wrongly. STR profiling settles identity (see STR authentication below).</div>` : ''}
+            ${this._txIdentityOf(cellLineId)?.s === 'other' ? `<div style="margin:6px 0 4px; padding:8px 10px; background:#fffbeb; border-left:3px solid #d97706; font-size:11px; color:#78350f;"><b>By gene expression this cell line stands apart from its own type and is closest to ${this.esc(this._txIdentityOf(cellLineId).likeWords)}.</b> None of its five most similar cell lines by whole transcriptome is ${this.esc(lin)}, while most other cell lines of its subtype do look like ${this.esc(lin)}. That is worth checking: it may be real biology, or the cell line may be misclassified, mixed up or have changed in culture. Results grouped by tissue may place it wrongly. STR profiling settles identity (see STR authentication below).</div>` : ''}
             ${row('Oncotree code', codeHtml)}
             ${row('DepMap type', dmtype)}
             ${row('Molecular features', psf)}`;
@@ -65943,6 +65965,23 @@ ${clone.innerHTML}
         this._updateUmapLabelAnnotations();
     }
 
+    // Labels typed by name. Letters and digits only are compared, so a375
+    // finds A-375. Returns true when every name was found in the plot.
+    _labelUmapByName(text) {
+        const d = this._clbUmapData;
+        const names = String(text || '').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+        if (!d || !names.length) return false;
+        const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+        const byName = new Map();
+        for (const cl of d.cellLines) { byName.set(norm(this.getCellLineName(cl)), cl); byName.set(norm(this._clShortName(cl)), cl); }
+        if (!this._clbUmapClickedLabels) this._clbUmapClickedLabels = new Set();
+        const missing = [];
+        for (const n of names) { const cl = byName.get(norm(n)); if (cl) this._clbUmapClickedLabels.add(cl); else missing.push(n); }
+        this._updateUmapLabelAnnotations();
+        if (missing.length) this.showCopyNotification?.(`Not in this plot: ${missing.join(', ')}`);
+        return !missing.length;
+    }
+
     // Remember where the user dragged each name, keyed by cell line, so the
     // next relayout (another label, Label most used) does not snap it back.
     _captureUmapLabelMoves(data) {
@@ -66413,6 +66452,11 @@ ${clone.innerHTML}
             });
         }
         this._umapRenderGroupTable();
+        const dl = document.getElementById('clbUmapLabelNames');
+        if (dl && dl._for !== cellLines) {
+            dl._for = cellLines;
+            dl.innerHTML = cellLines.map(cl => this.getCellLineName(cl)).sort((p, q) => p.localeCompare(q, undefined, { numeric: true })).map(n => `<option value="${this.esc(n)}"></option>`).join('');
+        }
         const note = document.getElementById('clbUmapClusterNote');
         if (note) {
             const c = this._umapClusterCache;
