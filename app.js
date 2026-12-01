@@ -40769,7 +40769,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // trait its whole subtype shares is stated plainly, without color.
         const sTx = !txr?.like ? ''
             : txr.s === 'other' ? `<span style="color:#92400e;">Its gene expression ${txr.scattered ? 'resembles <b>no single group</b> of cell lines' : `is closest to <b>${this.esc(txr.likeWords)}</b>`}, unlike most cell lines of its type.</span>`
-            : txr.s === 'sub' && txr.why === 'kind' ? ''
+            : txr.s === 'sub' && (txr.why === 'kind' || txr.why === 'near') ? ''
             : txr.s === 'sub' && txr.scattered ? ''
             : txr.s === 'sub' && txr.why === 'common' ? `<span style="color:#6b7280;">Gene expression closest to ${this.esc(txr.likeWords)}, as for several cell lines of its type.</span>`
             : txr.s === 'sub' ? `<span style="color:#6b7280;">Gene expression closest to ${this.esc(txr.likeWords)}.</span>` : '';
@@ -43783,7 +43783,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             tx_identity_other: {
                 label: 'Gene expression unlike its own cancer type',
                 category: 'Provenance',
-                description: '<b>Inclusion:</b> cell lines whose five most similar cell lines by whole transcriptome (the 5,000 most variable genes; cell lines from the same patient left out) all come from other tissues, <b>and</b> whose own subtype normally does look like its tissue (at least 10 other cell lines of the subtype, at most 15% of them the same). So a cell line is listed when it stands apart from its own type, not when its whole subtype resembles another tissue, as cutaneous squamous cell lines resemble head and neck ones. <b>Why it matters:</b> such a cell line may be misclassified, mixed up or have changed in culture, or it may be real biology; an analysis grouped by tissue treats it as something it does not resemble. <b>Use:</b> exclude this collection to keep the cell lines typical of their type, or include it to see which of your hits rest on them. <b>Caveat:</b> similarity of expression is not an identity test; STR profiling is.'
+                description: '<b>Inclusion:</b> cell lines whose five most similar cell lines by whole transcriptome (the 5,000 most variable genes; cell lines from the same patient left out) all come from other tissues, <b>and</b> whose own subtype normally does look like its tissue (at least 10 other cell lines of the subtype, at most 15% of them the same), <b>and</b> which are clearly more similar to those other cell lines than to their own subtype. So a cell line is listed when it stands apart from its own type, not when its whole subtype resembles another tissue, as cutaneous squamous cell lines resemble head and neck ones. <b>Why it matters:</b> such a cell line may be misclassified, mixed up or have changed in culture, or it may be real biology; an analysis grouped by tissue treats it as something it does not resemble. <b>Use:</b> exclude this collection to keep the cell lines typical of their type, or include it to see which of your hits rest on them. <b>Caveat:</b> similarity of expression is not an identity test; STR profiling is.'
             },
             avail_any: {
                 label: 'Available from a cell bank',
@@ -56876,7 +56876,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             const s = surf(id);
             const prob = this.problematicLines?.byCellLine?.[id];
             return [this._ctwClLink(id), this.esc(r.tis),
-                r.s === 'other' ? `<b style="color:#92400e;">Stands apart, ${this.esc(r.likeHead)}</b>` : r.s === 'sub' ? `${r.scattered ? 'No single group' : `Closest to ${this.esc(r.likeWords)}`}<div class="gb-m">${r.why === 'kind' ? 'same kind of cancer, other organ' : r.why === 'common' ? 'common for its subtype' : 'subtype too small to judge'}</div>` : `Partly like ${this.esc(r.like)}`,
+                r.s === 'other' ? `<b style="color:#92400e;">Stands apart, ${this.esc(r.likeHead)}</b>` : r.s === 'sub' ? `${r.scattered ? 'No single group' : `Closest to ${this.esc(r.likeWords)}`}<div class="gb-m">${r.why === 'kind' ? 'same kind of cancer, other organ' : r.why === 'near' ? 'own type nearly as similar' : r.why === 'common' ? 'common for its subtype' : 'subtype too small to judge'}</div>` : `Partly like ${this.esc(r.like)}`,
                 r.nn.map(([nid]) => this._ctwClLink(nid)).join(', ') + `<div class="gb-m">${tallyTxt(r)}</div>`,
                 s === null ? '<span class="gb-m">n/a</span>' : s ? 'Matches its tissue' : '<b>Also closest to another</b>',
                 prob ? `<span title="${this.esc(prob.summary || prob.note || '')}">${this.esc(prob.category)}</span>` : '<span class="gb-m">none</span>'];
@@ -57033,6 +57033,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         else if (r.s === 'mixed') v = `<b style="color:#a16207;">Partly like ${this.esc(r.like)}:</b> only ${r.own} of its five most similar cell lines is ${tis}`;
         else if (r.s === 'sub') v = `${r.scattered ? 'Resembles no single group of cell lines' : `Closest to ${this.esc(r.likeWords)}`}: none of its five most similar cell lines is ${tis}. ${r.why === 'kind'
             ? 'They are the same kind of cancer in another organ, so this fits the cell line\u2019s own diagnosis'
+            : r.why === 'near' ? 'Cell lines of its own type are nearly as similar, so it sits in a crowded neighborhood more than out of place'
             : r.why === 'common'
             ? `That is common for its subtype (${r.peersApart} of the ${r.peers} other cell lines are the same), so it says little about this cell line`
             : `Its subtype has only ${r.peers} other cell line${r.peers === 1 ? '' : 's'} here, too few to say what is typical for it`}`;
