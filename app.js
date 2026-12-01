@@ -37613,7 +37613,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 transcriptomeIdentity: (() => {
                     const r = cl ? this._txIdentityOf(cl) : null;
                     if (!r) return { checked: false, note: 'No mRNA data in the CRISPR cohort, so the whole-transcriptome identity check was not run.' };
-                    return { status: { match: 'looks like its own tissue', mixed: 'partly like another cancer type', other: 'looks like another cancer type', unchecked: 'not checked (tissue too small)' }[r.s],
+                    return { status: { match: 'looks like its own tissue', mixed: 'partly like another cancer type', other: 'expression closest to another tissue (often a shared cell type, not a wrong label)', unchecked: 'not checked (tissue too small)' }[r.s],
                         annotatedTissue: r.tis, resembles: r.like || null,
                         mostSimilar: r.nn.map(([nid, rr]) => ({ cellLine: this.getCellLineName(nid) || nid, tissue: this.getCellLineLineage(nid) || 'Unknown', r: rr })),
                         method: this.txIdentity._description, cohortOwnTissueRate: this.txIdentity.cohortOwnTissueRate,
@@ -40766,7 +40766,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
 
         const txr = this._txIdentityOf(cellLineId);
         const sTx = txr?.s === 'other' && txr.like
-            ? `<span style="color:#b45309;">Its gene expression looks like <b>${this.esc(txr.like)}</b>, not ${this.esc(txr.tis)}.</span>` : '';
+            ? `<span style="color:#92400e;">Its gene expression is closest to <b>${this.esc(txr.like)}</b> cell lines.</span>` : '';
         const bodyText = [sTx, s2, s2b, s3, s4].filter(Boolean).join(' ');
         return warn + (bodyText
             ? `${s1} ${bodyText}`
@@ -43775,9 +43775,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 description: '<b>Inclusion:</b> cell lines Cellosaurus flags as misclassified, meaning the line is itself but its recorded disease or tissue of origin is wrong. <b>Why it matters:</b> these lines are fine as models, but they sit in the wrong lineage group, so any analysis that compares tissues or subtypes will place them incorrectly. SK-HEP-1, filed under liver, most likely arose from endothelium; KE-97, filed as gastric, is a B-lymphoblastoid line.'
             },
             tx_identity_other: {
-                label: 'Looks like another cancer type by transcription',
+                label: 'Gene expression closest to another tissue',
                 category: 'Provenance',
-                description: '<b>Inclusion:</b> cell lines whose five most similar cell lines by whole transcriptome (the 5,000 most variable genes; cell lines from the same patient left out) all come from other tissues. <b>Why it matters:</b> such a cell line may be misclassified, mixed up or contaminated, or have changed in culture, so an analysis grouped by tissue may place it wrongly. <b>Use:</b> exclude this collection to keep only cell lines that look like their own tissue, or include it to see which of your hits rest on them. <b>Caveat:</b> some cancer types simply look alike (squamous carcinomas of different organs, many sarcomas), so a flag is a reason to check, not proof. STR profiling settles identity. Across the cohort about 86% of cell lines look like their own tissue.'
+                description: '<b>Inclusion:</b> cell lines whose five most similar cell lines by whole transcriptome (the 5,000 most variable genes; cell lines from the same patient left out) all come from other tissues. <b>Why it matters:</b> often this is biology, since cancers of the same cell type from different sites look alike (squamous carcinomas of skin, head and neck and esophagus). Less often the cell line is misclassified, mixed up or has changed in culture. Either way, an analysis grouped by tissue treats it as something it does not resemble. <b>Use:</b> exclude this collection to keep only cell lines that look like their own tissue, or include it to see which of your hits rest on them. <b>Caveat:</b> some cancer types simply look alike (squamous carcinomas of different organs, many sarcomas), so a flag is a reason to check, not proof. STR profiling settles identity. Across the cohort about 86% of cell lines look like their own tissue.'
             },
             avail_any: {
                 label: 'Available from a cell bank',
@@ -49868,9 +49868,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 : '';
             // Gene expression closer to another tissue than the annotated one.
             const txr = this.txIdentity?.byCellLine?.[cl];
-            const txNote = txr?.s === 'other' && txr.like ? `Gene expression looks like ${txr.like}, not ${lin}` : '';
+            const txNote = txr?.s === 'other' && txr.like ? `Gene expression closest to ${txr.like} cell lines` : '';
             const txStr = txNote
-                ? `<span style="color:#b45309; cursor:help; font-weight:700;" title="${this.esc(txNote)}. Its five most similar cell lines by whole transcriptome are all from other tissues.">&#8800;</span>`
+                ? `<span style="color:#b45309; cursor:help; font-weight:700;" title="${this.esc(txNote)}: its five most similar cell lines by whole transcriptome are all from other tissues. Often a shared cell type (squamous cancers of different sites look alike), not by itself a sign of a wrong label.">&#8776;</span>`
                 : '';
             const org = this._originMark(cl);
             const titleParts = [name, lin, sub, sx.title, org.title, vLbl ? vLbl + '-transformed' : '', prob ? prob.category : '', txNote].filter(Boolean).join(' · ');
@@ -56828,9 +56828,9 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             const s = surf(id);
             const prob = this.problematicLines?.byCellLine?.[id];
             return [this._ctwClLink(id), this.esc(r.tis),
-                r.s === 'other' ? `<b style="color:#b45309;">Looks like ${this.esc(r.like)}</b>` : `Partly like ${this.esc(r.like)}`,
+                r.s === 'other' ? `<b style="color:#92400e;">Closest to ${this.esc(r.like)}</b>` : `Partly like ${this.esc(r.like)}`,
                 r.nn.map(([nid]) => this._ctwClLink(nid)).join(', ') + `<div class="gb-m">${tallyTxt(r)}</div>`,
-                s === null ? '<span class="gb-m">n/a</span>' : s ? 'Matches its tissue' : '<b>Also looks like another</b>',
+                s === null ? '<span class="gb-m">n/a</span>' : s ? 'Matches its tissue' : '<b>Also closest to another</b>',
                 prob ? `<span title="${this.esc(prob.summary || prob.note || '')}">${this.esc(prob.category)}</span>` : '<span class="gb-m">none</span>'];
         });
         const rate = Math.round(100 * (this.txIdentity.cohortOwnTissueRate || 0));
@@ -56839,12 +56839,12 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             method: this.txIdentity._description,
             cohortOwnTissueRate: this.txIdentity.cohortOwnTissueRate,
             checked: recs.length, looksLikeAnother: nOther, partlyLikeAnother: nMixed,
-            flagged: flagged.map(([id, r]) => ({ cellLine: this.getCellLineName(id) || id, annotatedTissue: r.tis, status: r.s === 'other' ? 'looks like another cancer type' : 'partly like another cancer type', resembles: r.like,
+            flagged: flagged.map(([id, r]) => ({ cellLine: this.getCellLineName(id) || id, annotatedTissue: r.tis, status: r.s === 'other' ? 'expression closest to another tissue (often a shared cell type, not a wrong label)' : 'partly like another cancer type', resembles: r.like,
                 mostSimilar: r.nn.map(([nid, rr]) => ({ cellLine: this.getCellLineName(nid) || nid, tissue: this.getCellLineLineage(nid) || 'Unknown', r: rr })),
                 surfacePanelMatchesTissue: surf(id), cellosaurusFlag: this.problematicLines?.byCellLine?.[id]?.category || null })),
         };
-        const body = this._gbDesc('Each cell line’s whole transcriptome (the 5,000 most variable genes) is compared with every other cell line’s. Cell lines from the same patient are left out, so a cell line and its derivatives cannot vouch for each other. A cell line whose five most similar cell lines all come from other tissues is worth checking: it may be misclassified, mixed up or contaminated, or have changed in culture. Some cancer types also simply look alike, such as squamous carcinomas of different organs and many sarcomas. The surface protein panel gives a second opinion from far fewer genes. Neither replaces STR profiling, which settles identity.')
-            + `<div class="gb-verdict"><b>${recs.length - nOther} of ${recs.length}</b> cell lines look like their own tissue (one or more of their five most similar cell lines share it)${nOther ? `; <b>${nOther}</b> look${nOther === 1 ? 's' : ''} like another cancer type` : ''}${nMixed ? `, and ${nMixed} partly do` : ''}. <span class="gb-m">Across the whole cohort, ${rate}% look like their own tissue.</span></div>`
+        const body = this._gbDesc('Each cell line’s whole transcriptome (the 5,000 most variable genes) is compared with every other cell line’s. Cell lines from the same patient are left out, so a cell line and its derivatives cannot vouch for each other. A cell line whose five most similar cell lines all come from other tissues is listed here. Often that is a shared cell type: squamous carcinomas of different organs look alike, as do many sarcomas. Less often the cell line is misclassified, mixed up or contaminated, or has changed in culture. The surface protein panel gives a second opinion from far fewer genes. Neither replaces STR profiling, which settles identity.')
+            + `<div class="gb-verdict"><b>${recs.length - nOther} of ${recs.length}</b> cell lines look like their own tissue (one or more of their five most similar cell lines share it)${nOther ? `; <b>${nOther}</b> ${nOther === 1 ? 'is' : 'are'} closest to another tissue` : ''}${nMixed ? `, and ${nMixed} partly do` : ''}. <span class="gb-m">Across the whole cohort, ${rate}% look like their own tissue.</span></div>`
             + (rows.length ? this._gbTable(['Cell line', 'Annotated as', 'By whole transcriptome', 'Its five most similar cell lines', 'Surface panel', 'Cellosaurus'], rows).replace('gb-table"', 'gb-table gb-table-left"') : '');
         return this._gbSection(title, body, src, 'ctwIdentityCard');
     }
@@ -56983,9 +56983,9 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         if (r.s === 'unchecked') v = `<span style="color:#6b7280;">Not checked: too few cell lines of ${tis} with mRNA data.</span>`;
         else if (r.s === 'match') v = `<b style="color:#4c782e;">Looks like ${tis}:</b> ${r.own} of its five most similar cell lines ${r.own === 1 ? 'is' : 'are'} ${tis}`;
         else if (r.s === 'mixed') v = `<b style="color:#a16207;">Partly like ${this.esc(r.like)}:</b> only ${r.own} of its five most similar cell lines is ${tis}`;
-        else v = `<b style="color:#b45309;">Looks like ${this.esc(r.like)}, not ${tis}:</b> none of its five most similar cell lines is ${tis}`;
+        else v = `<b style="color:#92400e;">Closest to ${this.esc(r.like)}:</b> none of its five most similar cell lines is ${tis}`;
         if (brief || r.s === 'unchecked') return `${v}${r.s === 'unchecked' ? '' : '.'} ${link}`;
-        return `${v} <span style="color:#6b7280;">(${tissues}: ${names})</span>. ${link}<div style="font-size:10px; color:#9ca3af; margin-top:2px;">From mRNA of the 5,000 most variable genes; cell lines from the same patient are left out. Across the cohort, ${Math.round(100 * (this.txIdentity.cohortOwnTissueRate || 0))}% of cell lines look like their own tissue.</div>`;
+        return `${v} <span style="color:#6b7280;">(${tissues}: ${names})</span>. ${link}<div style="font-size:10px; color:#9ca3af; margin-top:2px;">${r.s === 'other' ? 'Shared expression often reflects a shared cell type, for example squamous cancers of different sites, and is not by itself a sign of a wrong label. ' : ''}From mRNA of the 5,000 most variable genes; cell lines from the same patient are left out. Across the cohort, ${Math.round(100 * (this.txIdentity.cohortOwnTissueRate || 0))}% of cell lines look like their own tissue.</div>`;
     }
 
     async _fillWikiSurfaceIdentity(cellLineId) {
