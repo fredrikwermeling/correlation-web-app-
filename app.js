@@ -65621,20 +65621,64 @@ ${clone.innerHTML}
         const { cellLines, x, y } = this._clbUmapData;
         const clicked = this._clbUmapClickedLabels || new Set();
         const labels = [];
-        for (let i = 0; i < cellLines.length; i++) {
-            if (!clicked.has(cellLines[i])) continue;
+        const fs = this._umapLabelSize || 12;
+        // Names take a darkened shade of their group's color, unless the dots are colored by a gene.
+        const cats = this._clbUmapGeneColorActive ? null : this._clbUmapData.categories;
+        const shade = (hex, keep) => {
+            const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return null;
+            const v = parseInt(m[1], 16), c = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map(n => Math.round(n * keep));
+            return `rgb(${c.join(',')})`;
+        };
+        // Pixel positions, so names without a hand-set place can be spread out.
+        const fl = plotDiv._fullLayout, xa = fl?.xaxis, ya = fl?.yaxis;
+        const px = xa && ya ? (i) => [xa.l2p(x[i]), ya.l2p(y[i])] : null;
+        const dots = px ? cellLines.map((_, i) => px(i)) : [];
+        const W = xa?._length || 0, H = ya?._length || 0;
+        const placed = [];
+        const hit = (b, c) => b.x0 < c.x1 && b.x1 > c.x0 && b.y0 < c.y1 && b.y1 > c.y0;
+        const place = (i, text) => {
+            if (!px) return { ax: 0, ay: -16 };
+            const [cx, cy] = dots[i], w = text.length * fs * 0.6 + 10, h = fs + 9;
+            let best = null;
+            for (const r of [18, 30, 44, 60, 78, 98]) {
+                for (let k = 0; k < 12; k++) {
+                    const ang = -Math.PI / 2 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * Math.PI / 6;
+                    const ax = Math.cos(ang) * (r + w * 0.35 * Math.abs(Math.cos(ang))), ay = Math.sin(ang) * r;
+                    const b = { x0: cx + ax - w / 2, x1: cx + ax + w / 2, y0: cy + ay - h / 2, y1: cy + ay + h / 2 };
+                    let cost = r * 0.04 + k * 0.05;
+                    if (b.x0 < 0 || b.x1 > W || b.y0 < 0 || b.y1 > H) cost += 40;
+                    for (const p of placed) if (hit(b, p)) cost += 100;
+                    for (const d of dots) if (d[0] > b.x0 - 3 && d[0] < b.x1 + 3 && d[1] > b.y0 - 3 && d[1] < b.y1 + 3) cost += 1;
+                    if (!best || cost < best.cost) best = { cost, ax, ay, b };
+                }
+                if (best && best.cost < 1.5) break;
+            }
+            placed.push(best.b);
+            return { ax: Math.round(best.ax), ay: Math.round(best.ay) };
+        };
+        const idx = [];
+        for (let i = 0; i < cellLines.length; i++) if (clicked.has(cellLines[i])) idx.push(i);
+        // Hand-placed names claim their space first.
+        if (px) idx.forEach(i => {
+            const off = this._clbUmapLabelOffsets?.get(cellLines[i]); if (!off) return;
+            const t = this._clShortName(cellLines[i]), w = t.length * fs * 0.6 + 10, h = fs + 9, [cx, cy] = dots[i];
+            placed.push({ x0: cx + off.ax - w / 2, x1: cx + off.ax + w / 2, y0: cy + off.ay - h / 2, y1: cy + off.ay + h / 2 });
+        });
+        for (const i of idx) {
             // A leader line ties the name to its dot; a dragged name keeps its
             // offset (ax/ay, px) when labels are added or the plot redraws.
-            const off = this._clbUmapLabelOffsets?.get(cellLines[i]);
+            const text = this._clShortName(cellLines[i]);
+            const off = this._clbUmapLabelOffsets?.get(cellLines[i]) || place(i, text);
+            const gc = cats ? this._umapGroups?.colors?.[cats[i]] : null;
             labels.push({
                 x: x[i], y: y[i],
-                text: this._clShortName(cellLines[i]),
-                showarrow: true, arrowhead: 0, arrowwidth: 0.8, arrowcolor: '#6b7280', standoff: 4,
-                ax: off?.ax ?? 0, ay: off?.ay ?? -16,
+                text,
+                showarrow: true, arrowhead: 0, arrowwidth: 0.8, arrowcolor: (gc && shade(gc, 0.8)) || '#6b7280', standoff: 4,
+                ax: off.ax, ay: off.ay,
                 _cl: cellLines[i], _dotLabel: cellLines[i],
-                font: { size: this._umapLabelSize || 12, color: '#111827' },
+                font: { size: fs, color: (gc && shade(gc, 0.55)) || '#111827' },
                 bgcolor: 'rgba(255,255,255,0.92)',
-                bordercolor: '#9ca3af', borderwidth: 0.5, borderpad: 2,
+                bordercolor: (gc && shade(gc, 0.9)) || '#9ca3af', borderwidth: gc ? 0.8 : 0.5, borderpad: 2,
                 _isCellLineLabel: true
             });
         }
@@ -66103,7 +66147,8 @@ ${clone.innerHTML}
         const names = ordered ? ordered.map(g => g.label).filter(l => groups[l]) : Object.keys(groups).sort((p, q) => groups[q].length - groups[p].length);
         // Unordered groups are drawn in the same order, so the index gives the plot color.
         const colorOf = (name, i) => ordered ? ordered.find(g => g.label === name)?.color : CorrelationExplorer.categoryMarker(i, 9, 1).color;
-        this._umapGroups = { names, groups };
+        const colors = {}; names.forEach((nm, i) => { colors[nm] = colorOf(nm, i); });
+        this._umapGroups = { names, groups, colors };
         this._umapPickedGroups = new Set([...(this._umapPickedGroups || [])].filter(g => groups[g]));
         const cap = 40, more = names.length > cap && !this._umapChipsAll;
         box.innerHTML = (more ? names.slice(0, cap) : names).map((nm) => {
