@@ -14017,6 +14017,8 @@ class CorrelationExplorer {
         const scope = root || document;
         const selects = scope.tagName === 'SELECT' ? [scope] : scope.querySelectorAll('select');
         for (const sel of selects) {
+            // The app's own menus wrap long entries, so they keep their wording.
+            if (sel.dataset.enhanced) continue;
             const hits = [];
             for (const o of sel.options) {
                 const m = RE.exec(o.textContent.trim());
@@ -48260,7 +48262,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         document.getElementById('clbGridCnBtn')?.addEventListener('click', () => this.showOncoprint('clb', 'cn'));
         document.getElementById('clbGridLofBtn')?.addEventListener('click', () => this.showOncoprint('clb', 'lof'));
         document.getElementById('clbLofFilter')?.addEventListener('change', () => this._onClbLofMenu());
-        for (const id of Object.keys(this._CLB_ACCESS_MENUS())) document.getElementById(id)?.addEventListener('change', () => this._onClbAccessMenu(id));
+        document.getElementById('clbAccessFilter')?.addEventListener('change', () => this._onClbAccessMenu());
 
         // Custom cell lines moved from a text box in the toolbar to a popout,
         // anchored under its button.
@@ -48925,8 +48927,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // grid, so chips, saved views and exports need nothing of their own.
     _CLB_ACCESS_MENUS() {
         return {
-            clbUsageFilter: { all: 'Literature use: all cell lines', kind: 'usage', ids: ['lit_very_common', 'lit_common_plus', 'lit_common', 'lit_uncommon', 'lit_rare'] },
-            clbBankFilter: { all: 'Cell bank: all cell lines', kind: 'bank', ids: ['avail_any', 'avail_atcc', 'avail_dsmz', 'avail_ecacc', 'avail_japan', 'avail_none'] },
+            usage: { head: 'Literature use', any: 'Any literature use', kind: 'usage', ids: ['lit_very_common', 'lit_common_plus', 'lit_common', 'lit_uncommon', 'lit_rare'] },
+            bank: { head: 'Cell bank', any: 'Any cell bank, or none', kind: 'bank', ids: ['avail_any', 'avail_atcc', 'avail_dsmz', 'avail_ecacc', 'avail_japan', 'avail_none'] },
         };
     }
 
@@ -48937,18 +48939,26 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     _syncClbAccessMenus() {
         const mem = this._collectionMembership || {};
         const opt = (v, t, cur) => `<option value="${this.esc(v)}"${v === cur ? ' selected' : ''}>${this.esc(t)}</option>`;
-        for (const [selId, m] of Object.entries(this._CLB_ACCESS_MENUS())) {
-            const sel = document.getElementById(selId);
-            if (!sel) continue;
-            const cohort = this._clbCohortExcluding(m.kind);
-            const cur = m.ids.find(id => this._clbCollectionStates.get(id) === 'include') || '';
-            sel.innerHTML = opt('', `${m.all} (n=${cohort.size})`, cur) + m.ids.map(id => {
-                let n = 0;
-                const set = mem[id];
-                if (set) for (const cl of cohort) if (set.has(cl)) n++;
-                return opt(id, `${this._getCollectionLabel(id)} (n=${n})`, cur);
+        // One menu for both kinds. It shows the picks made, or a prompt; a
+        // pick replaces the one of its own kind and leaves the other.
+        const asel = document.getElementById('clbAccessFilter');
+        if (asel) {
+            const picks = [];
+            const groups = Object.values(this._CLB_ACCESS_MENUS()).map(m => {
+                const cohort = this._clbCohortExcluding(m.kind);
+                const cur = m.ids.find(id => this._clbCollectionStates.get(id) === 'include') || '';
+                if (cur) picks.push(this._getCollectionLabel(cur));
+                return `<optgroup label="${m.head}">` + opt(`${m.kind}:`, `${m.any} (n=${cohort.size})`, null) + m.ids.map(id => {
+                    let n = 0;
+                    const set = mem[id];
+                    if (set) for (const cl of cohort) if (set.has(cl)) n++;
+                    return opt(id, `${id === cur ? '\u2713 ' : ''}${this._getCollectionLabel(id)} (n=${n})`, null);
+                }).join('') + '</optgroup>';
             }).join('');
-            sel.value = cur;
+            asel.innerHTML = (picks.length
+                ? `<option value="__cur" hidden selected>${this.esc(picks.join(' + '))}</option>`
+                : '<option value="" selected>Literature use / cell bank...</option>') + groups;
+            asel.value = picks.length ? '__cur' : '';
         }
         const lsel = document.getElementById('clbLofFilter');
         const fd = this.functionalLoss?.geneData;
@@ -48969,11 +48979,15 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         }
     }
 
-    _onClbAccessMenu(selId) {
-        const m = this._CLB_ACCESS_MENUS()[selId];
-        const v = document.getElementById(selId)?.value || '';
+    _onClbAccessMenu() {
+        const v = document.getElementById('clbAccessFilter')?.value || '';
+        if (!v || v === '__cur') return;
+        const menus = Object.values(this._CLB_ACCESS_MENUS());
+        const clear = /:$/.test(v);
+        const m = menus.find(x => clear ? x.kind === v.slice(0, -1) : x.ids.includes(v));
+        if (!m) return;
         for (const id of m.ids) if (this._clbCollectionStates.get(id) === 'include') this._clbCollectionStates.delete(id);
-        if (v) this._clbCollectionStates.set(v, 'include');
+        if (!clear) this._clbCollectionStates.set(v, 'include');
         this._renderCollectionPanel();
         this.renderCellLineList();
     }
@@ -74510,7 +74524,7 @@ document.addEventListener('DOMContentLoaded', () => {
      'ctGeneSet', 'ctLineage', 'ctSubtype', 'ctDisease', 'ctFocus',
      'hmPreset', 'hmLineage', 'hmSubtype', 'hmDisease',
      'clbTissueFilter', 'clbSubtypeFilter', 'clbOncotreeFilter', 'clbSexFilter', 'clbSortBy',
-     'clbUsageFilter', 'clbBankFilter', 'clbLofFilter',
+     'clbAccessFilter', 'clbLofFilter',
      'clbUmapTissueFilter', 'clbUmapSubtypeFilter', 'clbUmapHighlightGene'
     ].forEach(id => window.app?._enhanceSelect(id));
 });
