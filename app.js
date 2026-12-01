@@ -48305,6 +48305,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 umapSec.scrollTop = 0;
                 // Expression is the default input; fetch it now so Run does not wait.
                 if (document.getElementById('clbUmapDataType')?.value !== 'ge') this.loadExpressionData?.().catch(() => { });
+                this._umapAutoRun();
                 const plot = document.getElementById('clbUmapPlot');
                 if (plot?.data && window.Plotly) { try { Plotly.Plots.resize(plot); } catch (e) { /* not drawn yet */ } }
             });
@@ -48681,7 +48682,10 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // would throw here and kill every listener registered after it.
         if (document.getElementById('clbUmapSection')) {
         document.getElementById('clbUmapRunBtn').addEventListener('click', () => this.runCLBUmap());
-        document.getElementById('clbUmapResetBtn').addEventListener('click', () => this._fullResetUmap());
+        document.getElementById('clbUmapResetBtn').addEventListener('click', () => { this._fullResetUmap(); this._umapAutoRun(true); });
+        ['clbUmapMethod', 'clbUmapDataType', 'clbUmapTissueFilter', 'clbUmapSubtypeFilter', 'clbUmapGeneClass', 'clbUmapGeneList'].forEach(id =>
+            document.getElementById(id)?.addEventListener('change', () => this._umapAutoRun()));
+        document.getElementById('clbUmapGeneListClear')?.addEventListener('click', () => this._umapAutoRun());
         document.getElementById('clbUmapSelectBtn').addEventListener('click', () => this.clbUmapSelectMode());
         document.getElementById('clbUmapCopyBtn').addEventListener('click', () => this.clbUmapCopySelected());
         document.getElementById('clbUmapSelectInListBtn').addEventListener('click', () => this.clbUmapSelectInList());
@@ -64378,6 +64382,34 @@ ${clone.innerHTML}
         return out;
     }
 
+    // What the analysis is computed from; a change means the plot is out of date.
+    _umapInputSig() {
+        const v = (id) => document.getElementById(id)?.value || '';
+        const tissue = v('clbUmapTissueFilter');
+        const vis = tissue === '__visible__' ? (this._clbVisibleCellLines || []).join(',') : '';
+        return [v('clbUmapMethod'), v('clbUmapDataType'), tissue, v('clbUmapSubtypeFilter'), v('clbUmapGeneClass'), v('clbUmapGeneList').trim(), vis].join('|');
+    }
+
+    // There is no Run button: the analysis runs when the popout opens with
+    // nothing drawn or a changed cell line list, and when an input changes.
+    _umapAutoRun(force) {
+        clearTimeout(this._umapAutoTimer);
+        this._umapAutoTimer = setTimeout(async () => {
+            const sec = document.getElementById('clbUmapSection');
+            if (!sec || sec.style.display === 'none') return;
+            const sig = this._umapInputSig();
+            if (!force && this._clbUmapData && sig === this._umapRunSig) return;
+            if (this._umapRunning) { this._umapAgain = true; return; }
+            this._umapRunning = true;
+            this._umapRunSig = sig;
+            try { await this.runCLBUmap(); }
+            finally {
+                this._umapRunning = false;
+                if (this._umapAgain) { this._umapAgain = false; this._umapAutoRun(); }
+            }
+        }, 80);
+    }
+
     // Same spinner as the heatmap: UMAP blocks the thread for seconds on the
     // full panel, and a second click meanwhile queued another run.
     async runCLBUmap() {
@@ -65900,7 +65932,7 @@ ${clone.innerHTML}
     async _umapExportAI() {
         const d = this._clbUmapData;
         const status = document.getElementById('clbUmapGateStatus');
-        if (!d?.cellLines?.length) { if (status) status.textContent = 'Run the analysis first.'; return; }
+        if (!d?.cellLines?.length) { if (status) status.textContent = 'The plot is not drawn yet.'; return; }
         const pd = document.getElementById('clbUmapPlot');
         const v = (id) => document.getElementById(id)?.value || '';
         const isPca = d.method === 'pca';
@@ -74019,7 +74051,7 @@ ${clone.innerHTML}
     _methodsUmap() {
         const title = 'UMAP / PCA';
         const u = this._clbUmapData;
-        if (!u) return this._methodsNotReady(title, 'Press Run analysis in the UMAP / PCA panel first.');
+        if (!u) return this._methodsNotReady(title, 'Open PCA / UMAP in the Cell Line Browser first.');
 
         const method = u.method === 'umap' ? 'UMAP' : 'PCA';
         const v = (id) => document.getElementById(id)?.value || '';
