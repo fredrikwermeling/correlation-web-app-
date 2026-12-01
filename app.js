@@ -48685,6 +48685,11 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         document.getElementById('clbUmapSelectBtn').addEventListener('click', () => this.clbUmapSelectMode());
         document.getElementById('clbUmapCopyBtn').addEventListener('click', () => this.clbUmapCopySelected());
         document.getElementById('clbUmapSelectInListBtn').addEventListener('click', () => this.clbUmapSelectInList());
+        document.getElementById('clbUmapCopyGroupsBtn')?.addEventListener('click', () => this.clbUmapCopyGroups());
+        document.getElementById('clbUmapRunSelectedBtn')?.addEventListener('click', () => this.clbUmapRunSelected());
+        document.getElementById('clbUmapClusterK')?.addEventListener('change', () => {
+            if (document.getElementById('clbUmapColorBy').value === 'cluster') document.getElementById('clbUmapColorBy').dispatchEvent(new Event('change'));
+        });
         // Component axis selectors
         document.getElementById('clbUmapCompX').addEventListener('change', () => this._onComponentChange());
         document.getElementById('clbUmapCompY').addEventListener('change', () => this._onComponentChange());
@@ -48708,6 +48713,10 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // re-render with the new grouping, so the user has a one-click path
         // back to the default view.
         document.getElementById('clbUmapColorBy')?.addEventListener('change', () => {
+            const kSel = document.getElementById('clbUmapClusterK');
+            if (kSel) kSel.disabled = document.getElementById('clbUmapColorBy').value !== 'cluster';
+            this._umapPickedGroups = new Set();
+            this._umapChipsAll = false;
             if (!this._clbUmapData) return;
             this._clbUmapGeneColorActive = null;
             this._clbUmapHighlightGroup = null;
@@ -48719,6 +48728,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const { x, y, cellLines, mutStatus, splitGene } = this._clbUmapData;
             const categories = cellLines.map(cl => this._umapCategoryOf(cl, colorBy));
             this._clbUmapData.categories = categories;
+            this._clbUmapSelectedPoints = new Set();
+            const selCnt = document.getElementById('clbUmapSelectedCount'); if (selCnt) selCnt.textContent = '';
             this._renderUmapPlot(x, y, cellLines, categories, mutStatus, colorBy, splitGene);
             // Refresh cluster-stats panel if open, the Group by in that
             // panel is independent, so only re-render if grouping matches.
@@ -63422,6 +63433,8 @@ ${clone.innerHTML}
         const gcSel = document.getElementById('clbUmapGeneClass');
         if (gcSel) gcSel.value = '';
         document.getElementById('clbUmapColorBy').value = 'usage';
+        const kSel = document.getElementById('clbUmapClusterK'); if (kSel) kSel.disabled = true;
+        this._umapPickedGroups = new Set();
         if (this._umapLassoOn) this.clbUmapSelectMode(false);
         if (this._umapBig) {
             this._umapBig = false;
@@ -64200,13 +64213,15 @@ ${clone.innerHTML}
         plotDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    async umapFromGateA() {
-        if (!this._umapGateA || this._umapGateA.length < 15) {
+    // With `cells`, the same run on a given selection instead of gate A.
+    async umapFromGateA(cells) {
+        const fromSel = Array.isArray(cells);
+        if (!fromSel && (!this._umapGateA || this._umapGateA.length < 15)) {
             document.getElementById('clbUmapGateStatus').textContent = 'Gate A needs at least 15 cell lines for UMAP.';
             return;
         }
 
-        const gateACells = new Set(this._umapGateA);
+        const gateACells = new Set(fromSel ? cells : this._umapGateA);
         const method = document.getElementById('clbUmapMethod').value;
         const dataType = document.getElementById('clbUmapDataType').value;
         const colorBy = document.getElementById('clbUmapColorBy').value;
@@ -64216,7 +64231,7 @@ ${clone.innerHTML}
         }
 
         const methodLabel = method === 'pca' ? 'PCA' : 'UMAP';
-        document.getElementById('clbUmapPlot').innerHTML = `<div style="padding:40px;text-align:center;color:#6b7280;">Computing ${methodLabel} from Gate A cells...</div>`;
+        document.getElementById('clbUmapPlot').innerHTML = `<div style="padding:40px;text-align:center;color:#6b7280;">Computing ${methodLabel} from ${fromSel ? 'the selected cell lines' : 'Gate A cells'}...</div>`;
         this.clearUmapGates();
         await new Promise(r => setTimeout(r, 50));
 
@@ -64316,7 +64331,8 @@ ${clone.innerHTML}
             this._clbUmapSelectedPoints = new Set();
             this._renderUmapPlot(x, y, cellLines, categories, null, colorBy, null);
             document.getElementById('clbUmapSelectionControls').style.display = 'flex';
-            document.getElementById('clbUmapGateStatus').textContent = `${methodLabel} from Gate A (${nCL} cell lines)`;
+            document.getElementById('clbUmapGateStatus').textContent = `${methodLabel} from ${fromSel ? 'the selection' : 'Gate A'} (${nCL} cell lines)`;
+            document.getElementById('clbUmapSelectedCount').textContent = '';
             document.getElementById('clbUmapGateStatus').style.color = '#7c3aed';
 
             if (pcaLoadings) {
@@ -65865,6 +65881,7 @@ ${clone.innerHTML}
     // The group a point is colored by. Literature use and availability are
     // ordered scales with fixed colors; tissue and subtype use the palette.
     _umapCategoryOf(cl, colorBy) {
+        if (colorBy === 'cluster') return this._umapClusterMap?.get(cl) || 'Not clustered';
         if (colorBy === 'subtissue') return this.getCellLineSublineage(cl) || this.getCellLineLineage(cl) || 'Unknown';
         if (colorBy === 'usage') return this._clUsageTier(cl)?.label || 'Not counted';
         if (colorBy === 'access') {
@@ -65955,7 +65972,172 @@ ${clone.innerHTML}
         return null;
     }
 
+    // k-means on the plotted coordinates, from fixed starting points so the
+    // same plot always gives the same clusters. k = 0 picks the number with
+    // the best mean silhouette.
+    _umapKmeans(x, y, k) {
+        const n = x.length;
+        if (n < 6) return { labels: new Array(n).fill(0), k: 1 };
+        let seed = 12345;
+        const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+        const d2 = (i, cx, cy) => (x[i] - cx) * (x[i] - cx) + (y[i] - cy) * (y[i] - cy);
+        const run = (kk) => {
+            let best = null;
+            for (let rep = 0; rep < 6; rep++) {
+                const cx = [], cy = [];
+                let f = Math.floor(rnd() * n); cx.push(x[f]); cy.push(y[f]);
+                const dist = new Float64Array(n).fill(Infinity);
+                while (cx.length < kk) {
+                    let tot = 0;
+                    for (let i = 0; i < n; i++) { const d = d2(i, cx[cx.length - 1], cy[cy.length - 1]); if (d < dist[i]) dist[i] = d; tot += dist[i]; }
+                    let r = rnd() * tot, pick = n - 1;
+                    for (let i = 0; i < n; i++) { r -= dist[i]; if (r <= 0) { pick = i; break; } }
+                    cx.push(x[pick]); cy.push(y[pick]);
+                }
+                const lab = new Int32Array(n);
+                for (let it = 0; it < 60; it++) {
+                    let moved = false;
+                    for (let i = 0; i < n; i++) {
+                        let b = 0, bd = Infinity;
+                        for (let c = 0; c < kk; c++) { const d = d2(i, cx[c], cy[c]); if (d < bd) { bd = d; b = c; } }
+                        if (lab[i] !== b) { lab[i] = b; moved = true; }
+                    }
+                    const sx = new Float64Array(kk), sy = new Float64Array(kk), cnt = new Int32Array(kk);
+                    for (let i = 0; i < n; i++) { sx[lab[i]] += x[i]; sy[lab[i]] += y[i]; cnt[lab[i]]++; }
+                    for (let c = 0; c < kk; c++) if (cnt[c]) { cx[c] = sx[c] / cnt[c]; cy[c] = sy[c] / cnt[c]; }
+                    if (!moved && it) break;
+                }
+                let inertia = 0;
+                for (let i = 0; i < n; i++) inertia += d2(i, cx[lab[i]], cy[lab[i]]);
+                if (!best || inertia < best.inertia) best = { lab, inertia };
+            }
+            return best.lab;
+        };
+        const silhouette = (lab, kk) => {
+            const cnt = new Int32Array(kk); for (let i = 0; i < n; i++) cnt[lab[i]]++;
+            let tot = 0; const sum = new Float64Array(kk);
+            for (let i = 0; i < n; i++) {
+                sum.fill(0);
+                for (let j = 0; j < n; j++) if (j !== i) sum[lab[j]] += Math.sqrt((x[i] - x[j]) * (x[i] - x[j]) + (y[i] - y[j]) * (y[i] - y[j]));
+                const own = lab[i];
+                if (cnt[own] < 2) continue;
+                const aIn = sum[own] / (cnt[own] - 1);
+                let bOut = Infinity;
+                for (let c = 0; c < kk; c++) if (c !== own && cnt[c]) bOut = Math.min(bOut, sum[c] / cnt[c]);
+                if (isFinite(bOut)) tot += (bOut - aIn) / Math.max(aIn, bOut);
+            }
+            return tot / n;
+        };
+        const kMax = Math.max(2, Math.min(12, Math.floor(n / 3)));
+        if (k) { const kk = Math.min(k, kMax); return { labels: Array.from(run(kk)), k: kk }; }
+        let best = null;
+        for (let kk = 2; kk <= Math.min(10, kMax); kk++) {
+            const lab = run(kk), s = silhouette(lab, kk);
+            if (!best || s > best.s) best = { lab, s, k: kk };
+        }
+        return { labels: Array.from(best.lab), k: best.k, auto: true };
+    }
+
+    // Cluster names for the plotted points, largest cluster first. Cached
+    // until the coordinates or the requested number change.
+    _umapClusterCats(x, y, cellLines) {
+        const k = parseInt(document.getElementById('clbUmapClusterK')?.value) || 0;
+        const c = this._umapClusterCache;
+        if (!c || c.x !== x || c.y !== y || c.k !== k) {
+            const res = this._umapKmeans(x, y, k);
+            const size = {}; res.labels.forEach(l => { size[l] = (size[l] || 0) + 1; });
+            const rank = Object.keys(size).sort((p, q) => size[q] - size[p]);
+            const name = {}; rank.forEach((l, i) => { name[l] = `Cluster ${i + 1}`; });
+            this._umapClusterCache = { x, y, k, cats: res.labels.map(l => name[l]), found: rank.length, auto: !!res.auto };
+        }
+        const cats = this._umapClusterCache.cats;
+        this._umapClusterMap = new Map(cellLines.map((cl, i) => [cl, cats[i]]));
+        return cats;
+    }
+
+    // The groups of the current coloring as buttons under the plot: a click
+    // selects that group's cell lines, the same as drawing a lasso around them.
+    _umapRenderGroupChips(cellLines, categories, colorBy) {
+        const box = document.getElementById('clbUmapGroupChips');
+        if (!box) return;
+        const groups = {};
+        categories.forEach((cat, i) => { (groups[cat] = groups[cat] || []).push(cellLines[i]); });
+        const ordered = this._umapOrderedGroups(colorBy);
+        const names = ordered ? ordered.map(g => g.label).filter(l => groups[l]) : Object.keys(groups).sort((p, q) => groups[q].length - groups[p].length);
+        // Unordered groups are drawn in the same order, so the index gives the plot color.
+        const colorOf = (name, i) => ordered ? ordered.find(g => g.label === name)?.color : CorrelationExplorer.categoryMarker(i, 9, 1).color;
+        this._umapGroups = { names, groups };
+        this._umapPickedGroups = new Set([...(this._umapPickedGroups || [])].filter(g => groups[g]));
+        const cap = 40, more = names.length > cap && !this._umapChipsAll;
+        box.innerHTML = (more ? names.slice(0, cap) : names).map((nm) => {
+            const i = names.indexOf(nm);
+            return `<button type="button" class="umap-chip${this._umapPickedGroups.has(nm) ? ' is-on' : ''}" data-umap-group="${this.esc(nm)}"><i style="background:${colorOf(nm, i) || '#e5e7eb'};"></i>${this.esc(nm)} <span>${groups[nm].length}</span></button>`;
+        }).join('') + (more ? `<button type="button" class="umap-chip" data-umap-more="1">${names.length - cap} more</button>` : '');
+        if (!box._wired) {
+            box._wired = true;
+            box.addEventListener('click', (e) => {
+                if (e.target.closest('[data-umap-more]')) { this._umapChipsAll = true; const d = this._clbUmapData; if (d) this._umapRenderGroupChips(d.cellLines, d.categories, document.getElementById('clbUmapColorBy').value); return; }
+                const chip = e.target.closest('[data-umap-group]');
+                if (chip) this._umapToggleGroup(chip.dataset.umapGroup);
+            });
+        }
+        if (this._umapPickedGroups.size) this._umapApplyPickedGroups();
+    }
+
+    _umapToggleGroup(name) {
+        const p = this._umapPickedGroups = this._umapPickedGroups || new Set();
+        if (p.has(name)) p.delete(name); else p.add(name);
+        this._umapApplyPickedGroups();
+    }
+
+    _umapApplyPickedGroups() {
+        const p = this._umapPickedGroups || new Set(), g = this._umapGroups?.groups || {};
+        const sel = new Set();
+        p.forEach(nm => (g[nm] || []).forEach(cl => sel.add(cl)));
+        this._clbUmapSelectedPoints = sel;
+        document.querySelectorAll('#clbUmapGroupChips [data-umap-group]').forEach(c => c.classList.toggle('is-on', p.has(c.dataset.umapGroup)));
+        const cnt = document.getElementById('clbUmapSelectedCount');
+        if (cnt) cnt.textContent = sel.size ? `${sel.size} selected` : '';
+        // Dim everything outside the selection, as a lasso does.
+        ['clbUmapPlot', 'umapAll', 'umapWT', 'umapMut'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el?.data?.length) return;
+            const pts = el.data.map(t => !sel.size || !Array.isArray(t.customdata) ? null : t.customdata.reduce((acc, cl, i) => { if (sel.has(cl)) acc.push(i); return acc; }, []));
+            try { Plotly.restyle(el, { selectedpoints: pts }); } catch (e) {}
+        });
+        if (sel.size) this._checkUmapGateSelection();
+    }
+
+    // A lasso replaces a group selection.
+    _umapLassoTookOver() {
+        if (!this._umapPickedGroups?.size) return;
+        this._umapPickedGroups = new Set();
+        document.querySelectorAll('#clbUmapGroupChips .is-on').forEach(c => c.classList.remove('is-on'));
+    }
+
+    clbUmapCopyGroups() {
+        const d = this._clbUmapData;
+        if (!d?.cellLines?.length) return;
+        const order = this._umapGroups?.names || [];
+        const rows = d.cellLines.map((cl, i) => [this.getCellLineName(cl), d.categories[i]])
+            .sort((p, q) => (order.indexOf(p[1]) - order.indexOf(q[1])) || p[0].localeCompare(q[0]));
+        const text = 'Cell line\tGroup\n' + rows.map(r => r.join('\t')).join('\n');
+        navigator.clipboard.writeText(text).then(() => this.showCopyNotification(`Copied ${rows.length} cell lines with their group (${order.length} groups)`));
+    }
+
+    clbUmapRunSelected() {
+        const sel = this._clbUmapSelectedPoints;
+        if (!sel || sel.size < 15) { this.showCopyNotification(sel?.size ? 'Select at least 15 cell lines for a new analysis.' : 'No cell lines selected. Click a group under the plot, or switch on Lasso select and draw around some.'); return; }
+        this._umapPickedGroups = new Set();
+        this.umapFromGateA([...sel]);
+    }
+
     _renderUmapPlot(x, y, cellLines, categories, mutStatus, colorBy, splitGene) {
+        if (colorBy === 'cluster') {
+            categories = this._umapClusterCats(x, y, cellLines);
+            if (this._clbUmapData?.cellLines === cellLines) this._clbUmapData.categories = categories;
+        }
+        this._umapRenderGroupChips(cellLines, categories, colorBy);
         const plotDiv = document.getElementById('clbUmapPlot');
         // Always start from a clean slate. Without this, re-rendering after a
         // split-clear leaves the old umapWT / umapMut child divs in place
@@ -66074,12 +66256,14 @@ ${clone.innerHTML}
                 const div = document.getElementById(panel.id);
                 Plotly.newPlot(div, traces, layout, { responsive: true, displayModeBar: false, displaylogo: false });
                 div.on('plotly_selected', (eventData) => {
+                    this._umapLassoTookOver();
                     this._clbUmapSelectedPoints = new Set();
                     if (eventData?.points) eventData.points.forEach(pt => { if (pt.customdata) this._clbUmapSelectedPoints.add(pt.customdata); });
                     document.getElementById('clbUmapSelectedCount').textContent = this._clbUmapSelectedPoints.size > 0 ? `${this._clbUmapSelectedPoints.size} selected` : '';
                     this._checkUmapGateSelection();
                 });
                 div.on('plotly_deselect', () => {
+                    this._umapLassoTookOver();
                     this._clbUmapSelectedPoints = new Set();
                     document.getElementById('clbUmapSelectedCount').textContent = '';
                 });
@@ -66168,12 +66352,14 @@ ${clone.innerHTML}
             this._updateUmapLabelAnnotations();
             this._addLoadingsArrows(plotDiv);
             plotDiv.on('plotly_selected', (eventData) => {
+                this._umapLassoTookOver();
                 this._clbUmapSelectedPoints = new Set();
                 if (eventData?.points) eventData.points.forEach(pt => { if (pt.customdata) this._clbUmapSelectedPoints.add(pt.customdata); });
                 document.getElementById('clbUmapSelectedCount').textContent = this._clbUmapSelectedPoints.size > 0 ? `${this._clbUmapSelectedPoints.size} selected` : '';
                 this._checkUmapGateSelection();
             });
             plotDiv.on('plotly_deselect', () => {
+                this._umapLassoTookOver();
                 this._clbUmapSelectedPoints = new Set();
                 document.getElementById('clbUmapSelectedCount').textContent = '';
             });
@@ -66207,7 +66393,7 @@ ${clone.innerHTML}
 
     clbUmapCopySelected() {
         if (!this._clbUmapSelectedPoints || this._clbUmapSelectedPoints.size === 0) {
-            this.showCopyNotification('No cell lines selected. Switch on Lasso select and draw around some first.');
+            this.showCopyNotification('No cell lines selected. Click a group under the plot, or switch on Lasso select and draw around some.');
             return;
         }
         const lines = [...this._clbUmapSelectedPoints].map(cl => this.getCellLineName(cl)).join('\n');
@@ -66221,7 +66407,7 @@ ${clone.innerHTML}
     // reflect the new check state.
     clbUmapSelectInList() {
         if (!this._clbUmapSelectedPoints || this._clbUmapSelectedPoints.size === 0) {
-            this.showCopyNotification('No cell lines selected. Switch on Lasso select and draw around some first.');
+            this.showCopyNotification('No cell lines selected. Click a group under the plot, or switch on Lasso select and draw around some.');
             return;
         }
         let added = 0;
@@ -73887,7 +74073,7 @@ ${clone.innerHTML}
                 ? `   A principal component is a direction through the data along which the cell lines spread out most; the first explains the most, the second the next most, and so on.${explained ? `\n   Variance explained by the first components: ${explained.slice(0, 5).map((e, i) => `PC${i + 1} ${(e * 100).toFixed(1)} percent`).join(', ')}.` : ''}\n   Distances on a PCA plot are meaningful in the plotted directions, and the components can be read back to the genes that drive them (the loadings option shows this).\n   The loadings figure draws the four genes with the largest weight on each plotted axis, as arrows whose ends are each gene's weights on the two axes. A component that many genes share gives each of them a small weight, so the arrows along the first component can be shorter than those along the second even though the first explains more; Top Genes lists the weights per component.`
                 : '   UMAP is a non-linear method: it preserves which cell lines are near each other, and it does NOT preserve distances between clusters. How far apart two groups sit on a UMAP plot is not a measure of how different they are, and the size of a cluster is not a measure of anything. Re-running UMAP will move the picture even on the same data.'),
             'MARKS ON THE PLOT\n'
-            + `   Points are colored by ${({ subtissue: 'subtype', usage: 'literature use (papers in Europe PMC)', access: 'cell bank availability (Cellosaurus)' })[v('clbUmapColorBy')] || 'tissue'}${v('clbUmapColorGene') ? `, or by ${v('clbUmapColorGene')} ${v('clbUmapColorGeneType') === 'expr' ? 'expression' : 'gene effect'} where that is set` : ''}.\n`
+            + `   Points are colored by ${({ subtissue: 'subtype', usage: 'literature use (papers in Europe PMC)', access: 'cell bank availability (Cellosaurus)', cluster: `cluster (k-means on the two plotted axes, ${this._umapClusterCache?.found || ''} clusters${this._umapClusterCache?.auto ? ', the number with the best mean silhouette' : ', number set by hand'}; clusters describe this picture and change with the axes shown)` })[v('clbUmapColorBy')] || 'tissue'}${v('clbUmapColorGene') ? `, or by ${v('clbUmapColorGene')} ${v('clbUmapColorGeneType') === 'expr' ? 'expression' : 'gene effect'} where that is set` : ''}.\n`
             + (lasso ? `   ${this._mNum(lasso)} point${lasso === 1 ? ' is' : 's are'} lasso-selected. A lasso is a selection made by hand; it does not change the projection.\n` : '   No lasso selection is active.\n')
             + ((gA || gB) ? `   Gate A holds ${this._mNum(gA)} cell lines and gate B holds ${this._mNum(gB)}. Gates are rectangles placed by hand, not thresholds.\n` : '   No gates were placed on the plot.\n'),
             ...(this._umapRank?.rows?.length ? [`GENE-CLASS RANKING (Rank gene classes)\n   For each curated class, PC1's share of the total variance was computed on ${this._umapRank.dataWord} for ${this._mNum(this._umapRank.nCL)} cell lines (${this._umapRank.cohort}), using the class's most variable genes (up to 1,000 per layer) exactly as a run on that class would, and compared with ${this._umapRank.nRandom} random gene sets of the same size drawn from all genes in the data (seeded, so the table is reproducible). The ratio is the class's PC1 share over the random median; raw PC1 shares favor small sets, the ratio does not.\n   Top classes: ${this._umapRank.rows.slice(0, 5).map(r => `${r.label} ${(r.pc1 * 100).toFixed(1)} percent vs ${(r.med * 100).toFixed(1)} random (ratio ${r.ratio.toFixed(2)})`).join('; ')}.\n   A class above random shares more structure than chance among these cell lines; it does not make that class the right one to look at.`] : []),

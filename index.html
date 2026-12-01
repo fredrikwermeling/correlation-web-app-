@@ -420,6 +420,12 @@
             white-space: nowrap;
         }
 
+        .umap-chips { display:flex; flex-wrap:wrap; gap:5px; max-width:900px; }
+        .umap-chip { display:inline-flex; align-items:center; gap:5px; font-size:11px; line-height:1; padding:4px 9px; border:1px solid #d1d5db; border-radius:999px; background:#fff; color:#374151; cursor:pointer; font-family:inherit; }
+        .umap-chip:hover { border-color:#5d9239; }
+        .umap-chip.is-on { background:#eaf4e1; border-color:#5d9239; color:#14532d; font-weight:600; }
+        .umap-chip i { width:9px; height:9px; border-radius:50%; border:1px solid rgba(0,0,0,0.25); flex:none; }
+        .umap-chip span { color:#6b7280; font-weight:400; }
         .select-proxy-label.is-prompt { color: #9ca3af; }
         /* Section menu in the sticky header of the Gene Browser and the Wikis. */
         .sec-nav { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; min-width: 0; }
@@ -5895,6 +5901,11 @@
                     <option value="tissue">Tissue</option>
                     <option value="subtissue">Subtype</option>
                     <option value="access">Cell bank</option>
+                    <option value="cluster">Clusters</option>
+                </select>
+                <select id="clbUmapClusterK" class="clb-umap-ctl" disabled title="Clusters are found from where the cell lines sit in the plot (k-means on the two axes shown). Auto picks the number of clusters that separates best. Available when Color by is Clusters.">
+                    <option value="auto">Auto number</option>
+                    <option value="2">2 clusters</option><option value="3">3 clusters</option><option value="4">4 clusters</option><option value="5">5 clusters</option><option value="6">6 clusters</option><option value="7">7 clusters</option><option value="8">8 clusters</option><option value="9">9 clusters</option><option value="10">10 clusters</option><option value="11">11 clusters</option><option value="12">12 clusters</option>
                 </select>
                 <span class="clb-umap-lbl">or by gene</span>
                 <input type="text" id="clbUmapColorGene" class="clb-umap-ctl" placeholder="Symbol" style="width:110px;" autocomplete="off">
@@ -6010,12 +6021,17 @@
                 <div id="clbUmapLoadingsSidecar" style="display:none;"></div>
             </div>
             <div id="clbUmapSelectionControls" style="display:none; margin-top:8px; flex-direction:column; gap:4px; align-items:flex-start; flex-wrap:wrap;">
-                <div style="font-size:10px; color:#6b7280; line-height:1.4;">Switch on <b>Lasso select</b> and draw around a cluster of cell lines to copy their names or tick them in the Cell Line Browser list.</div>
+                <div style="font-size:11px; color:#6b7280; line-height:1.4;"><b>Select cell lines:</b> click one or more groups, or switch on Lasso select and draw around some. Then use the buttons below.</div>
+                <div id="clbUmapGroupChips" class="umap-chips"></div>
                 <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                    <button id="clbUmapSelectBtn" class="btn btn-sm btn-outline" style="font-size:10px;" title="Switch lasso selection on or off. While it is off, dragging on the plot does nothing.">Lasso select</button>
-                    <button id="clbUmapCopyBtn" class="btn btn-sm btn-outline" style="font-size:10px;" title="Copy names of the currently-selected cell lines to the clipboard (one per line)">Copy selected</button>
-                    <button id="clbUmapSelectInListBtn" class="btn btn-sm btn-outline" style="font-size:10px;" title="Tick the lassoed cell lines in the Cell Line Browser list, so its exports and analyses use them">Tick in Cell Line Browser</button>
-                    <span id="clbUmapSelectedCount" style="font-size:10px; color:#6b7280;"></span>
+                    <button id="clbUmapSelectBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Switch lasso selection on or off. While it is off, dragging on the plot does nothing.">Lasso select</button>
+                    <span class="clb-umap-sep"></span>
+                    <button id="clbUmapCopyBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Copy the names of the selected cell lines to the clipboard, one per line">Copy names</button>
+                    <button id="clbUmapSelectInListBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Tick the selected cell lines in the Cell Line Browser list, so its exports and analyses use them">Tick in Cell Line Browser</button>
+                    <button id="clbUmapRunSelectedBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Run the analysis again with only the selected cell lines (at least 15)">New analysis with only these</button>
+                    <span id="clbUmapSelectedCount" style="font-size:11px; color:#374151; font-weight:600; display:inline-block; min-width:84px;"></span>
+                    <span class="clb-umap-sep"></span>
+                    <button id="clbUmapCopyGroupsBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Copy every cell line in the plot with the group it belongs to, as a two-column table">Copy all groups as a table</button>
                 </div>
             </div>
             <!-- ===== V2 ONLY: gates (UMAP lasso comparison) =====
@@ -6288,7 +6304,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_44"></script>
+    <script src="app.js?v=v92_45"></script>
     <script src="tour.js?v=v92_28"></script>
 </body>
 </html>
