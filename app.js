@@ -65531,33 +65531,117 @@ ${clone.innerHTML}
     // hidden or the SVG can't be parsed.
     // Copy: with the loadings showing, the same plot + loadings picture the
     // export writes; otherwise the plain chart copy.
-    async _copyUmapPlot() {
-        const plotDiv = document.getElementById('clbUmapPlot')?.querySelector('.js-plotly-plot') || document.getElementById('clbUmapPlot');
+    // Copy asks what goes into the picture; the choice is kept for next time.
+    _copyUmapMenu(btn) {
+        const old = document.getElementById('umapCopyMenu');
+        if (old) { old.remove(); return; }
+        const d = this._clbUmapData;
+        if (!d) { this.showCopyNotification?.('The plot is not drawn yet.'); return; }
         const sidecar = document.getElementById('clbUmapLoadingsSidecar');
-        if (!sidecar || sidecar.style.display === 'none' || !sidecar.querySelector('svg') || !plotDiv?.layout
-            || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
-            return this.copyPlotToClipboard('clbUmapPlot', 'Plot');
-        }
+        const hasLoad = !!(sidecar && sidecar.style.display !== 'none' && sidecar.querySelector('svg'));
+        const hasTab = !!document.querySelector('#clbUmapGroupTable table');
+        const o = this._umapCopyOpts = this._umapCopyOpts || { plot: true, loadings: true, table: false };
+        const row = (key, label, ok, why) => `<label style="display:flex; align-items:center; gap:7px; padding:4px 6px; cursor:${ok ? 'pointer' : 'not-allowed'}; color:${ok ? '#374151' : '#9ca3af'};"${ok ? '' : ` title="${why}"`}>`
+            + `<input type="checkbox" data-k="${key}" ${ok && o[key] ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${label}</label>`;
+        const menu = document.createElement('div');
+        menu.id = 'umapCopyMenu';
+        menu.style.cssText = 'position:fixed; z-index:1450; width:230px; padding:8px; background:#fff; border:1px solid #d1d5db; border-radius:6px; box-shadow:0 8px 20px rgba(0,0,0,0.14); font-size:12px;';
+        menu.innerHTML = `<div style="font-size:10px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:#6b7280; padding:0 6px 4px;">Copy as an image</div>`
+            + row('plot', 'Plot', true, '')
+            + row('loadings', 'Loadings', hasLoad, 'Loadings are shown for a PCA with Loadings ticked')
+            + row('table', 'What stands out in each group', hasTab, 'The table appears with 2 to 12 groups')
+            + `<div style="display:flex; justify-content:flex-end; gap:6px; margin-top:6px;"><button type="button" class="clb-umap-btn" data-go="1" style="font-size:12px; padding:0 12px; height:26px; border:1px solid #5d9239; background:#5d9239; color:#fff; border-radius:4px; cursor:pointer;">Copy</button></div>`;
+        document.body.appendChild(menu);
+        const r = btn.getBoundingClientRect();
+        menu.style.top = `${r.bottom + 4}px`;
+        menu.style.left = `${Math.max(8, Math.min(window.innerWidth - 238, r.left))}px`;
+        const close = () => { menu.remove(); document.removeEventListener('mousedown', away, true); };
+        const away = (e) => { if (!e.composedPath().includes(menu) && e.target !== btn) close(); };
+        document.addEventListener('mousedown', away, true);
+        menu.querySelector('[data-go]').addEventListener('click', () => {
+            menu.querySelectorAll('input[data-k]').forEach(c => { if (!c.disabled) o[c.dataset.k] = c.checked; });
+            const pick = { plot: o.plot, loadings: hasLoad && o.loadings, table: hasTab && o.table };
+            close();
+            if (!pick.plot && !pick.loadings && !pick.table) { this.showCopyNotification?.('Tick something to copy.'); return; }
+            this._copyUmapPlot(pick);
+        });
+    }
+
+    // One picture from the chosen parts: plot and loadings side by side, the
+    // table underneath. A split plot is its three panels and the key.
+    async _copyUmapPlot(pick = { plot: true, loadings: true, table: false }) {
+        if (!navigator.clipboard || typeof ClipboardItem === 'undefined') { this.showCopyNotification?.('This browser cannot copy images. Use Export image instead.'); return; }
         this.showCopyNotification?.('Copying…');
-        try {
-            const w = plotDiv.layout.width || plotDiv.offsetWidth, h = plotDiv.layout.height || plotDiv.offsetHeight;
-            const url = await Plotly.toImage(plotDiv, { format: 'svg', width: w, height: h });
-            let plotSvg = url.indexOf('base64,') > -1 ? atob(url.split('base64,')[1]) : decodeURIComponent(url.split(',').slice(1).join(','));
-            plotSvg = await this._finalizeSvgForExport(plotSvg);
-            const composed = this._composeUmapExportSvg(plotSvg, w, h);
-            const W = +(composed.match(/width="([\d.]+)"/) || [])[1] || w, H = +(composed.match(/height="([\d.]+)"/) || [])[1] || h;
+        const S = 2;
+        const svgToCanvas = async (svg) => {
+            const W = +(svg.match(/width="([\d.]+)"/) || [])[1] || 600, H = +(svg.match(/height="([\d.]+)"/) || [])[1] || 400;
+            const img = new Image(), u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+            await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = u; });
+            const c = document.createElement('canvas'); c.width = W * S; c.height = H * S;
+            const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+            URL.revokeObjectURL(u);
+            return c;
+        };
+        const urlToCanvas = async (url) => {
             const img = new Image();
-            const svgUrl = URL.createObjectURL(new Blob([composed], { type: 'image/svg+xml;charset=utf-8' }));
-            await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = svgUrl; });
-            const canvas = document.createElement('canvas');
-            canvas.width = W * 2; canvas.height = H * 2;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            URL.revokeObjectURL(svgUrl);
-            const blob = await new Promise(r => this._trimCanvasWhitespace(canvas).toBlob(r, 'image/png'));
+            await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+            const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+            c.getContext('2d').drawImage(img, 0, 0);
+            return c;
+        };
+        const rowOf = (cs, gap) => {
+            const c = document.createElement('canvas');
+            c.width = cs.reduce((s, k) => s + k.width, 0) + gap * (cs.length - 1); c.height = Math.max(...cs.map(k => k.height));
+            const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+            let at = 0; cs.forEach(k => { x.drawImage(k, at, 0); at += k.width + gap; });
+            return c;
+        };
+        try {
+            const top = [];
+            const emptySvg = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"></svg>';
+            const panels = ['umapAll', 'umapWT', 'umapMut'].map(id => document.getElementById(id)).filter(el => el?.data);
+            if (pick.plot && panels.length) {
+                for (const el of panels) top.push(await urlToCanvas(await Plotly.toImage(el, { format: 'png', width: el.layout.width, height: el.layout.height, scale: S })));
+                // The shared key, drawn as the page shows it.
+                const g = this._umapGroups;
+                if (g?.names?.length) {
+                    const k = document.createElement('canvas'), lh = 22 * S;
+                    const x0 = k.getContext('2d'); x0.font = `${12 * S}px Arial, Helvetica, sans-serif`;
+                    const labels = g.names.map(n => `${n} (${g.groups[n].length})`);
+                    k.width = Math.ceil(Math.max(...labels.map(t => x0.measureText(t).width)) + 30 * S); k.height = 34 * S + lh * labels.length;
+                    const x = k.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, k.width, k.height); x.font = `${12 * S}px Arial, Helvetica, sans-serif`; x.textBaseline = 'middle';
+                    labels.forEach((t, i) => {
+                        const y = 34 * S + lh * i + lh / 2;
+                        x.beginPath(); x.arc(8 * S, y, 5 * S, 0, 2 * Math.PI); x.fillStyle = g.colors[g.names[i]] || '#9ca3af'; x.fill();
+                        x.fillStyle = '#374151'; x.fillText(t, 20 * S, y);
+                    });
+                    top.push(k);
+                }
+                if (pick.loadings) top.push(await svgToCanvas(this._composeUmapExportSvg(emptySvg, 0, 0)));
+            } else if (pick.plot) {
+                const gd = document.getElementById('clbUmapPlot');
+                const w = gd.layout.width || gd.offsetWidth, hh = gd.layout.height || gd.offsetHeight;
+                const url = await Plotly.toImage(gd, { format: 'svg', width: w, height: hh });
+                let plotSvg = url.indexOf('base64,') > -1 ? atob(url.split('base64,')[1]) : decodeURIComponent(url.split(',').slice(1).join(','));
+                plotSvg = await this._finalizeSvgForExport(plotSvg);
+                top.push(await svgToCanvas(pick.loadings ? this._composeUmapExportSvg(plotSvg, w, hh) : plotSvg));
+            } else if (pick.loadings) {
+                top.push(await svgToCanvas(this._composeUmapExportSvg(emptySvg, 0, 0)));
+            }
+            const parts = top.length ? [this._trimCanvasWhitespace(rowOf(top, 8 * S))] : [];
+            if (pick.table) {
+                const el = document.getElementById('clbUmapGroupTable');
+                parts.push(this._trimCanvasWhitespace(await html2canvas(el, { scale: S, backgroundColor: '#ffffff', scrollY: -window.scrollY, ignoreElements: (n) => n.matches?.('[data-umap-cmp]') })));
+            }
+            const out = document.createElement('canvas'), gap = 18 * S;
+            out.width = Math.max(...parts.map(p => p.width)); out.height = parts.reduce((s, p) => s + p.height, 0) + gap * (parts.length - 1);
+            const ctx = out.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
+            let y = 0; parts.forEach(p => { ctx.drawImage(p, 0, y); y += p.height + gap; });
+            const blob = await new Promise(r => out.toBlob(r, 'image/png'));
             await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-            this.showCopyNotification?.('Plot and loadings copied, paste it anywhere');
+            const what = [pick.plot && 'plot', pick.loadings && 'loadings', pick.table && 'table'].filter(Boolean);
+            this.showCopyNotification?.(`Copied the ${what.join(what.length > 2 ? ', ' : ' and ').replace(/, ([^,]*)$/, ' and $1')}, paste it anywhere`);
+            return blob;
         } catch (e) {
             console.warn('Copy failed:', e);
             this.showCopyNotification?.('Copy failed. Use Export image instead.');

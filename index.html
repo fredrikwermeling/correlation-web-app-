@@ -5879,7 +5879,7 @@
                 <div id="clbUmapToggleHint" class="mobile-hide" style="font-size:12px; color:var(--gray-500); margin-top:1px;">PCA or UMAP over the cell lines. The plot is drawn when this opens and again when a setting under Data changes.</div></div>
               <div class="clb-umap-row" style="margin:0 0 0 auto; flex-wrap:nowrap;">
                 <button id="clbUmapPngBtn" class="clb-umap-btn mobile-hide" title="Choose format, print size and resolution">Export image</button>
-                <button class="clb-umap-btn mobile-hide" onclick="app._copyUmapPlot()" title="Copy this as an image to the clipboard (with the loadings when they are shown), ready to paste into an email or slide">Copy</button>
+                <button id="clbUmapCopyImgBtn" class="clb-umap-btn mobile-hide" onclick="app._copyUmapMenu(this)" title="Copy this as an image to the clipboard, ready to paste into an email or slide. You choose what goes in: the plot, the loadings, the table of what stands out.">Copy</button>
                 <button class="clb-umap-btn mobile-hide" onclick="app._umapExportAI()" title="Download this plot as a file for a language model: every point with its coordinates, group and color, the loadings and the labels, plus a picture, so it can be explained or redrawn">Export for AI</button>
                 <button class="clb-umap-btn mobile-hide" onclick="app.openMethods('umap')" title="Write out how this plot was made, as a methods paragraph and as a plain walk-through">Methods</button>
                 <button id="clbUmapAaBtn" class="clb-umap-btn mobile-hide" title="Settings">Settings</button>
@@ -6337,7 +6337,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_66"></script>
+    <script src="app.js?v=v92_67"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
