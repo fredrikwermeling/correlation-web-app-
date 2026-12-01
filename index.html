@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="data-version" content="74b24de5a9">
+    <meta name="data-version" content="4b5185cd09">
     <title>Correlate</title>
     <link rel="icon" type="image/x-icon" href="favicon.ico">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
@@ -2189,6 +2189,11 @@
         .clb-umap-row .clb-umap-step { font-size: 13px; padding: 0 7px; height: 28px; border: 1px solid #d1d5db; border-radius: 4px; background: #f9fafb; cursor: pointer; margin: 0 -4px; }
         .clb-umap-row .clb-umap-sep { display: inline-block; width: 1px; height: 20px; background: #e5e7eb; margin: 0 5px; }
         .clb-umap-row .clb-umap-spacer { flex: 1; }
+        /* The four rows share two columns: a leading label, then two controls of fixed width. */
+        .clb-umap-row .clb-umap-lead { flex: 0 0 56px; }
+        #clbUmapLoadingsLabel { display: none !important; }
+        #clbUmapMethod, #clbUmapColorBy, #clbUmapCompX, #clbUmapSplitSource { width: 128px; }
+        #clbUmapDataType, #clbUmapClusterK, #clbUmapCompY, #clbUmapSplitGene { width: 136px; }
         .clb-detail-section .clb-stat-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 1px 0; }
         .clb-detail-section .clb-stat-label { color: var(--gray-500); flex-shrink: 0; }
         .clb-detail-section .clb-stat-value { font-weight: 600; text-align: right; min-width: 0; word-break: break-word; }
@@ -5560,7 +5565,7 @@
 
           <p style="margin-top:14px;"><strong>&#9888; Warning marks</strong>: a triangle beside a cell line's name means <a href="https://www.cellosaurus.org/" target="_blank" style="color:#0066cc;" rel="noopener noreferrer">Cellosaurus</a> records a problem with it. 56 of the 1,208 lines are flagged. Hover the mark for the full explanation, or open the line to see it with a link to the source.</p>
           <p style="margin-top:14px;"><strong>P / M / R origin marks</strong>: a letter beside a cell line's name says where the sample was taken: <b style="color:#9ca3af;">P</b> the primary tumor, <b style="color:#7c3aed;">M</b> a metastasis, <b style="color:#b45309;">R</b> a recurrent tumor. Cell lines with no record carry no letter. From the DepMap Model table; the list can also be sorted by it.</p>
-          <p style="margin-top:14px;"><strong style="color:#92400e;">&#8776; Expression mark</strong>: the gene expression of this cell line is closest to cell lines of another tissue (its five most similar cell lines by whole transcriptome are all from other tissues). Often this is a shared cell type, as squamous cancers of skin and of head and neck look alike; less often a misclassified or changed cell line. Hover the mark to see which tissue.</p>
+          <p style="margin-top:14px;"><strong style="color:#92400e;">&#8776; Expression mark</strong>: this cell line stands apart from its own type: its five most similar cell lines by whole transcriptome are all from other tissues, although the other cell lines of its subtype do look like their tissue. Worth checking, not proof of a wrong label. A whole subtype that resembles another tissue, as cutaneous squamous cell lines resemble head and neck ones, gets no mark. Hover the mark to see which tissue.</p>
           <p style="margin-top:14px;"><strong>&#129440; Virus marks</strong>: a virus beside a cell line's name means <a href="https://www.cellosaurus.org/" target="_blank" style="color:#0066cc;" rel="noopener noreferrer">Cellosaurus</a> records which virus the line was transformed by. 53 of the 1,208 lines carry one, most often EBV, HPV16/18 or HBV. It matters because viral oncoproteins override host pathways: an HPV-transformed line behaves as p53- and RB-deficient whatever its <em>TP53</em> and <em>RB1</em> sequence says, and an EBV-immortalised lymphoblastoid line is not a tumor line at all. <b>A line without the mark simply has no such record</b>, which is not the same as being free of the virus. The matching quick filters are named &ldquo;Confirmed &hellip;-transformed&rdquo; for that reason.</p>
 
           <ul style="margin:4px 0 10px 20px;">
@@ -5885,6 +5890,7 @@
             <!-- Row 1: what goes into the analysis, and run -->
             <div class="clb-umap-row">
                 <span class="clb-umap-head">Data</span>
+                <span class="clb-umap-lbl clb-umap-lead">Method</span>
                 <select id="clbUmapMethod" class="clb-umap-ctl">
                     <option value="pca" selected>PCA</option>
                     <option value="umap">UMAP</option>
@@ -5915,6 +5921,7 @@
             <!-- Row 2: how the dots are colored and named -->
             <div class="clb-umap-row">
                 <span class="clb-umap-head">Color</span>
+                <span class="clb-umap-lbl clb-umap-lead">Color by</span>
                 <select id="clbUmapColorBy" class="clb-umap-ctl">
                     <option value="usage" selected>Literature use</option>
                     <option value="tissue">Tissue</option>
@@ -5950,10 +5957,9 @@
             <!-- Row 3: axes and size (shown once there is a plot) -->
             <div id="clbUmapComponentRow" class="clb-umap-row" style="display:none;">
                 <span class="clb-umap-head">Plot</span>
-                <span class="clb-umap-lbl">Axes</span>
-                <select id="clbUmapCompX" class="clb-umap-ctl"></select>
-                <span class="clb-umap-lbl">vs</span>
-                <select id="clbUmapCompY" class="clb-umap-ctl"></select>
+                <span class="clb-umap-lbl clb-umap-lead">Axes</span>
+                <select id="clbUmapCompX" class="clb-umap-ctl" title="Horizontal axis"></select>
+                <select id="clbUmapCompY" class="clb-umap-ctl" title="Vertical axis"></select>
                 <span class="clb-umap-sep"></span>
                 <span class="clb-umap-lbl">Dot size</span>
                 <input type="range" id="clbUmapMarkerSize" min="2" max="14" value="9" style="width:70px; vertical-align:middle;" title="Marker size">
@@ -5976,12 +5982,12 @@
             <!-- Row 4: compare groups of cell lines, and the tables behind the plot -->
             <div class="clb-umap-row mobile-hide">
                 <span class="clb-umap-head">Compare</span>
-                <span class="clb-umap-lbl">Split by</span>
+                <span class="clb-umap-lbl clb-umap-lead">Split by</span>
                 <select id="clbUmapSplitSource" class="clb-umap-ctl">
                     <option value="hotspot">Hotspot</option>
                     <option value="translocation">Fusion</option>
                 </select>
-                <input type="text" id="clbUmapSplitGene" list="clbUmapSplitGeneList" class="clb-umap-ctl" placeholder="Gene" style="width:120px;" autocomplete="off">
+                <input type="text" id="clbUmapSplitGene" list="clbUmapSplitGeneList" class="clb-umap-ctl" placeholder="Gene" autocomplete="off">
                 <datalist id="clbUmapSplitGeneList"></datalist>
                 <button id="clbUmapSplitBtn" class="clb-umap-btn" style="background:#6b7280; color:white; border-color:#6b7280;">Split</button>
                 <button id="clbUmapClearSplitBtn" class="clb-umap-btn" style="display:none;">Clear</button>
@@ -6331,7 +6337,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_64"></script>
+    <script src="app.js?v=v92_65"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
