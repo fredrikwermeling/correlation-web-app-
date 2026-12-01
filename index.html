@@ -423,7 +423,7 @@
         /* A label and its controls: one unit, laid out by the row on desktop. */
         .umap-grp { display: contents; }
         .umap-tab-item { white-space: nowrap; }
-        .umap-chips { display:flex; flex-wrap:wrap; gap:5px; max-width:900px; }
+        .umap-chips { display:flex; flex-wrap:wrap; gap:5px; max-width:1100px; }
         .umap-chip { display:inline-flex; align-items:center; gap:5px; font-size:11px; line-height:1; padding:4px 9px; border:1px solid #d1d5db; border-radius:999px; background:#fff; color:#374151; cursor:pointer; font-family:inherit; }
         .umap-chip:hover { border-color:#5d9239; }
         .umap-chip.is-on { background:#eaf4e1; border-color:#5d9239; color:#14532d; font-weight:600; }
@@ -6049,7 +6049,7 @@
                 <div id="clbUmapPlot" style="min-height:50px;"></div>
                 <div id="clbUmapLoadingsSidecar" style="display:none;"></div>
             </div>
-            <div id="clbUmapSelectionControls" style="display:none; margin-top:8px; flex-direction:column; gap:4px; align-items:flex-start; flex-wrap:wrap;">
+            <div id="clbUmapSelectionControls" style="display:none; margin-top:10px; flex-direction:column; gap:7px; align-items:flex-start; flex-wrap:wrap;">
                 <div style="font-size:11px; color:#6b7280; line-height:1.4;"><b>Select cell lines:</b> click one or more groups, or switch on Lasso select and draw around some. Then use the buttons below.</div>
                 <div id="clbUmapGroupChips" class="umap-chips"></div>
                 <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -6064,7 +6064,7 @@
                     <button id="clbUmapCopyGroupsBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Copy every cell line in the plot with the group it belongs to, as a two-column table">Copy all groups as a table</button>
                     <button id="clbUmapTableBtn" class="btn btn-sm btn-outline mobile-hide" style="font-size:11px;" title="Download a table of every cell line in the plot: its cluster and group, tissue, subtype and disease, how often it is used in papers, which cell banks sell it, and its position in the plot">Download table</button>
                 </div>
-                <div id="clbUmapClusterNote" style="font-size:11px; color:#6b7280; line-height:1.4; max-width:900px;"></div>
+                <div id="clbUmapClusterNote" style="font-size:11px; color:#6b7280; line-height:1.45; width:100%; max-width:1100px;"></div>
                 <div id="clbUmapGroupTable" style="width:100%; max-width:1100px; overflow-x:auto; -webkit-text-size-adjust:100%; text-size-adjust:100%;"></div>
             </div>
             <!-- ===== V2 ONLY: gates (UMAP lasso comparison) =====
@@ -6337,7 +6337,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_67"></script>
+    <script src="app.js?v=v92_68"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
