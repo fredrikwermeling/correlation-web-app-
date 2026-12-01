@@ -48712,6 +48712,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         document.getElementById('clbUmapCopyGroupsBtn')?.addEventListener('click', () => this.clbUmapCopyGroups());
         document.getElementById('clbUmapRunSelectedBtn')?.addEventListener('click', () => this.clbUmapRunSelected());
         document.getElementById('clbUmapCompareBtn')?.addEventListener('click', () => this.clbUmapCompareSelected());
+        document.getElementById('clbUmapTableBtn')?.addEventListener('click', () => this.clbUmapDownloadTable());
         document.getElementById('clbUmapClusterK')?.addEventListener('change', () => {
             if (document.getElementById('clbUmapColorBy').value === 'cluster') document.getElementById('clbUmapColorBy').dispatchEvent(new Event('change'));
         });
@@ -66406,6 +66407,41 @@ ${clone.innerHTML}
             this._geInspectCustomPlot = true;
         }
         this._runBusy({ button: 'clbUmapCompareBtn', label: 'Comparing' }, () => this.inspectSelectionGE());
+    }
+
+    // Every plotted cell line with its cluster and what helps choose between
+    // cell lines: where it comes from, how much it is used, who sells it.
+    clbUmapDownloadTable() {
+        const d = this._clbUmapData;
+        if (!d?.cellLines?.length) return;
+        const colorBy = document.getElementById('clbUmapColorBy')?.value || 'tissue';
+        const keepMap = this._umapClusterMap;
+        const clusters = this._umapClusterCats(d.x, d.y, d.cellLines);
+        const cInfo = this._umapClusterCache;
+        if (colorBy !== 'cluster') this._umapClusterMap = keepMap;
+        const M = this.cellLineMetadata || {};
+        const q = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+        const isPca = d.method === 'pca';
+        const ax = (d.axisLabels || ['Axis 1', 'Axis 2']).map(l => String(l).replace(/\s*\(.*$/, ''));
+        const head = ['Cell line', 'DepMap ID', 'Cluster', 'Selected in plot', 'Tissue', 'Subtype', 'Disease', 'Sex', 'Primary or metastasis',
+            'Papers (Europe PMC)', 'Literature use', 'Cell banks', 'Catalog numbers', 'In ATCC', ax[0], ax[1]];
+        const sel = this._clbUmapSelectedPoints || new Set();
+        const order = (c) => parseInt(String(c).replace(/\D/g, '')) || 0;
+        const rows = d.cellLines.map((cl, i) => {
+            const u = this._clUsageOf(cl), dist = this._clDistributors(cl), banks = dist.map(x => x.bank);
+            return [this.getCellLineName(cl), cl, clusters[i], sel.has(cl) ? 'yes' : '', this.getCellLineLineage(cl) || '', this.getCellLineSublineage(cl) || '',
+                M.oncotreeSubtype?.[cl] || M.primaryDisease?.[cl] || '', M.sex?.[cl] || '', M.primaryOrMetastasis?.[cl] || '',
+                u?.pubs ?? '', this._clUsageTier(cl)?.label || (u ? 'Not counted' : ''), banks.join('; '), dist.map(x => `${x.bank} ${x.id || ''}`.trim()).join('; '), banks.includes('ATCC') ? 'yes' : (u?.dist ? 'no' : ''),
+                Number(d.x[i]).toFixed(3), Number(d.y[i]).toFixed(3)];
+        }).sort((p, r) => order(p[2]) - order(r[2]) || String(p[0]).localeCompare(String(r[0]), undefined, { numeric: true }));
+        const title = (document.getElementById('clbUmapPlot')?.layout?.annotations?.[0]?.text || '').replace(/<[^>]+>/g, '');
+        const notes = [
+            [`${title || (isPca ? 'PCA' : 'UMAP')}, cell lines by cluster`],
+            [`Clusters: k-means on the two plotted axes, ${cInfo?.found || ''} clusters${cInfo?.auto ? ' picked automatically' : ' set by hand'}. They describe this plot and change with the axes, data and cell lines included.`],
+            ['Papers: Europe PMC full-text count of the cell line name. Cell banks: Cellosaurus distributor records.'],
+        ];
+        const csv = [...notes, head, ...rows].map(r => r.map(q).join(',')).join('\n');
+        this.downloadFile(csv, csvName(`correlate_${isPca ? 'pca' : 'umap'}_clusters`), 'text/csv');
     }
 
     clbUmapRunSelected() {
