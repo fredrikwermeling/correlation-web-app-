@@ -43812,27 +43812,27 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             lit_very_common: {
                 label: 'Very common (2,000+ papers)',
                 category: 'Use and access',
-                description: '<b>Inclusion:</b> cell lines with at least 2,000 papers. The workhorse lines, with a large literature to compare against. Papers are counted in Europe PMC as the line name followed by &ldquo;cells&rdquo;, with common spellings (MCF-7, MCF7). <b>Caveat:</b> a rough count. Names that are also other terms can inflate it; names too short to search, or known to be shared with another line or a common word, are not counted and sit in no tier.'
+                description: '<b>Inclusion:</b> cell lines with at least 2,000 papers. The workhorse lines, with a large literature to compare against. Papers are counted in Europe PMC' + this._clUsageWhenTail() + ', as the line name followed by &ldquo;cells&rdquo;, with common spellings (MCF-7, MCF7). <b>Caveat:</b> a rough count. Names that are also other terms can inflate it; names too short to search, or known to be shared with another line or a common word, are not counted and sit in no tier.'
             },
             lit_common_plus: {
                 label: 'Common or very common (300+ papers)',
                 category: 'Use and access',
-                description: '<b>Inclusion:</b> cell lines with at least 300 papers. Combine with &ldquo;Available from a cell bank&rdquo; for lines that are well studied and easy to get. Papers are counted in Europe PMC as the line name followed by &ldquo;cells&rdquo;, with common spellings (MCF-7, MCF7). <b>Caveat:</b> a rough count. Names that are also other terms can inflate it; names too short to search, or known to be shared with another line or a common word, are not counted and sit in no tier.'
+                description: '<b>Inclusion:</b> cell lines with at least 300 papers. Combine with &ldquo;Available from a cell bank&rdquo; for lines that are well studied and easy to get. Papers are counted in Europe PMC' + this._clUsageWhenTail() + ', as the line name followed by &ldquo;cells&rdquo;, with common spellings (MCF-7, MCF7). <b>Caveat:</b> a rough count. Names that are also other terms can inflate it; names too short to search, or known to be shared with another line or a common word, are not counted and sit in no tier.'
             },
             lit_common: {
                 label: 'Common (300 to 1,999 papers)',
                 category: 'Use and access',
-                description: '<b>Inclusion:</b> cell lines with 300 to 1,999 papers. Papers are counted in Europe PMC as the line name followed by &ldquo;cells&rdquo;, with common spellings (MCF-7, MCF7). <b>Caveat:</b> a rough count. Names that are also other terms can inflate it; names too short to search, or known to be shared with another line or a common word, are not counted and sit in no tier.'
+                description: '<b>Inclusion:</b> cell lines with 300 to 1,999 papers. Papers are counted in Europe PMC' + this._clUsageWhenTail() + ', as the line name followed by &ldquo;cells&rdquo;, with common spellings (MCF-7, MCF7). <b>Caveat:</b> a rough count. Names that are also other terms can inflate it; names too short to search, or known to be shared with another line or a common word, are not counted and sit in no tier.'
             },
             lit_uncommon: {
                 label: 'Uncommon (30 to 299 papers)',
                 category: 'Use and access',
-                description: '<b>Inclusion:</b> cell lines with 30 to 299 papers. Papers are counted in Europe PMC as the line name followed by &ldquo;cells&rdquo;, with common spellings (MCF-7, MCF7). <b>Caveat:</b> a rough count. Names that are also other terms can inflate it; names too short to search, or known to be shared with another line or a common word, are not counted and sit in no tier.'
+                description: '<b>Inclusion:</b> cell lines with 30 to 299 papers. Papers are counted in Europe PMC' + this._clUsageWhenTail() + ', as the line name followed by &ldquo;cells&rdquo;, with common spellings (MCF-7, MCF7). <b>Caveat:</b> a rough count. Names that are also other terms can inflate it; names too short to search, or known to be shared with another line or a common word, are not counted and sit in no tier.'
             },
             lit_rare: {
                 label: 'Rare (under 30 papers)',
                 category: 'Use and access',
-                description: '<b>Inclusion:</b> cell lines with fewer than 30 papers. Often new or consortium-made lines; little is known about them outside large screens. Papers are counted in Europe PMC as the line name followed by &ldquo;cells&rdquo;, with common spellings (MCF-7, MCF7). <b>Caveat:</b> a rough count. Names that are also other terms can inflate it; names too short to search, or known to be shared with another line or a common word, are not counted and sit in no tier.'
+                description: '<b>Inclusion:</b> cell lines with fewer than 30 papers. Often new or consortium-made lines; little is known about them outside large screens. Papers are counted in Europe PMC' + this._clUsageWhenTail() + ', as the line name followed by &ldquo;cells&rdquo;, with common spellings (MCF-7, MCF7). <b>Caveat:</b> a rough count. Names that are also other terms can inflate it; names too short to search, or known to be shared with another line or a common word, are not counted and sit in no tier.'
             },
             msi_high_functional: {
                 label: 'MSI-high (functional; MSIsensor2 ≥ 20)',
@@ -45281,6 +45281,20 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // too short to search or means something else too (amb: 1). dist = cell banks selling the line now.
     _clUsageOf(cl) {
         return this.clUsage?.lines?.[cl] || null;
+    }
+
+    // When the paper counts and cell bank records were collected, as
+    // "November 2026"; shown wherever those numbers are, since both age.
+    _clUsageWhen() {
+        const m = /^(\d{4})-(\d{2})/.exec(this.clUsage?.built || '');
+        if (!m) return '';
+        return `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m[2] - 1]} ${m[1]}`;
+    }
+
+    // ", November 2026" or nothing, to follow "Europe PMC".
+    _clUsageWhenTail() {
+        const w = this._clUsageWhen();
+        return w ? `, ${w}` : '';
     }
 
     // Share of cohort lines with fewer papers, 0-100; null when unsearched.
@@ -49700,7 +49714,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                       : mode === 'ychr' ? `Y-linked expression: the mean log-TPM of six Y-linked genes (RPS4Y1, DDX3Y, EIF1AY, KDM5D, UTY, USP9Y). Below 1 in an annotated male line is called <b>functional loss of Y</b>; an expression call, not a DNA one. Female lines sit near 0 by nature. Lines with no expression data are unscored and sit at the end.`
                       : mode === 'medium' ? 'Culture medium of the screen (model default where not recorded). Hover a value for the full formulation'
                       : mode === 'origin' ? 'Whether the cell line came from the primary tumor or a metastasis (DepMap Model table)'
-                      : mode === 'pubs' ? 'Literature use: papers in Europe PMC that write the cell line name followed by &ldquo;cells&rdquo;, counting its common spellings (MCF-7, MCF7). A guide to how widely a line is used, not an exact count. Names too short to search, or shared with another line or a common word, are not counted and sit at the end'
+                      : mode === 'pubs' ? 'Literature use: papers in Europe PMC' + this._clUsageWhenTail() + ', that write the cell line name followed by &ldquo;cells&rdquo;, counting its common spellings (MCF-7, MCF7). A guide to how widely a line is used, not an exact count. Names too short to search, or shared with another line or a common word, are not counted and sit at the end'
                       : mode === 'xist' ? `XIST expression (log-TPM), the RNA that keeps the inactive X silent. Below 1 in an annotated female line means XIST is silenced, with the inactive X either lost (one X copy) or eroded / duplicated (two copies), see the card. Male lines sit near 0 by nature. Lines with no expression data are unscored and sit at the end.`
                       : mode === 'retro' ? `Retroelement signal, ${retroMeasureLabels[retroMeasure]}: ${retroMeasure === 'a' ? 'how many of the 750 measured full-length elements are switched on (above 0.5 CPM) in each line'
                           : `summed RNA-seq reads (counts per million), unique reads only, over the ${retroMeasure === 't' ? '750 full-length LINE-1, HERV-K and SVA' : 'full-length ' + retroMeasureLabels[retroMeasure]} elements outside genes`}.${retroMeasure === 't' ? ' The panel median is about 40 CPM and the top tenth, about 80 CPM and up, counts as retroelement-high.' : ''} 669 of 1,208 lines have a public alignment to measure; unscored lines sit at the end.`
@@ -49747,7 +49761,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                     : mode === 'xist' ? 'XIST expression (log-TPM)'
                     : mode === 'medium' ? 'Culture medium'
                     : mode === 'origin' ? 'Primary or metastasis'
-                    : mode === 'pubs' ? 'Papers (Europe PMC)'
+                    : mode === 'pubs' ? `Papers (Europe PMC${this._clUsageWhenTail()})`
                     : mode === 'retro' ? (retroMeasure === 'a' ? 'Active elements (count)' : `Retroelement signal, ${retroMeasureLabels[retroMeasure]} (CPM)`)
                     : String(mode))
                 : '';
@@ -51132,7 +51146,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 const pct = this._clPubsPercentile(cellLineId);
                 const pubTxt = u.pubs == null ? '<span style="color:#9ca3af;">not counted, the name is too short or has other meanings</span>'
                     : `${this.esc(this._clUsageTier(cellLineId)?.label || '')}, ${this._fmtPubs(u.pubs)} papers${pct != null ? `<span style="color:#9ca3af; font-weight:400;"> (more than ${pct}% of lines)</span>` : ''}`;
-                top += `<div class="clb-stat-row"><span class="clb-stat-label">Literature use</span><span class="clb-stat-value" title="Papers in Europe PMC that write the cell line name followed by &ldquo;cells&rdquo;, counting common spellings. A guide to how widely the line is used, not an exact count.">${pubTxt}</span></div>`;
+                top += `<div class="clb-stat-row"><span class="clb-stat-label">Literature use</span><span class="clb-stat-value" title="Papers in Europe PMC${this._clUsageWhenTail()}, that write the cell line name followed by &ldquo;cells&rdquo;, counting common spellings. A guide to how widely the line is used, not an exact count.">${pubTxt}</span></div>`;
                 const dist = this._clDistributors(cellLineId);
                 const rrid = this.cellLineMetadata?.rrid?.[cellLineId] || '';
                 const shown = dist.slice(0, 4).map(d => this.esc(d.bank)).join(', ');
@@ -58808,7 +58822,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             const pct = this._clPubsPercentile(cellLineId);
             return `<div style="margin:6px 0 10px; font-size:11px; color:#374151; line-height:1.6;">`
                 + `<div><b>Available from:</b> ${dist.length ? dist.map(d => `${this.esc(d.bank)} <span style="color:#9ca3af;">${this.esc(d.id)}</span>`).join(', ') : '<span style="color:#6b7280;">no public cell bank lists it in Cellosaurus; ask the lab that derived it.</span>'}</div>`
-                + `<div><b>Literature use:</b> ${_usage.pubs == null ? '<span style="color:#6b7280;">not counted, the name is too short or also means something else (another cell line, a common word or abbreviation).</span>' : `about ${_usage.pubs.toLocaleString('en-US')} papers mention this cell line${pct != null ? `. ${pct}% of the cell lines in the Cell Line Browser have fewer` : ''}. <span style="color:#6b7280;">Counted in Europe PMC: papers that write ${_usage.names?.length ? `${_usage.names.map(n => `&ldquo;${this.esc(n)}&rdquo;`).join(', ')} followed by` : `&ldquo;${this.esc(name)}&rdquo; or a common spelling of it followed by`} &ldquo;cell&rdquo; or &ldquo;cells&rdquo;.</span>`}</div>`
+                + `<div><b>Literature use:</b> ${_usage.pubs == null ? '<span style="color:#6b7280;">not counted, the name is too short or also means something else (another cell line, a common word or abbreviation).</span>' : `about ${_usage.pubs.toLocaleString('en-US')} papers mention this cell line${pct != null ? `. ${pct}% of the cell lines in the Cell Line Browser have fewer` : ''}. <span style="color:#6b7280;">Counted in Europe PMC${this._clUsageWhenTail()}: papers that write ${_usage.names?.length ? `${_usage.names.map(n => `&ldquo;${this.esc(n)}&rdquo;`).join(', ')} followed by` : `&ldquo;${this.esc(name)}&rdquo; or a common spelling of it followed by`} &ldquo;cell&rdquo; or &ldquo;cells&rdquo;.</span>`}</div>`
                 + `</div>`;
         })() : '';
         const _strLinksHtml = `<div style="margin:6px 0 10px; padding:6px 10px; background:#eef2ff; border-left:3px solid #3730a3; font-size:11px;">
@@ -58912,7 +58926,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 'Panel definitions: ANSI/ATCC ASN-0002-2011, Promega PowerPlex, Eurofins Genomics. Reference profiles: Cellosaurus.'),
             section('Where to get it, and external resources',
                 extHtml,
-                'Cell banks: Cellosaurus distributor records, discontinued listings removed. Literature use: Europe PMC full-text search. Both captured when the data was built; the links below go to the live sources.'),
+                `Cell banks: Cellosaurus distributor records, discontinued listings removed. Literature use: Europe PMC full-text search. Both captured ${this._clUsageWhen() ? 'in ' + this._clUsageWhen() : 'when the data was built'}; the links below go to the live sources.`),
         ].join(''));
 
         const wikiModal = document.getElementById('clbWikiModal');
@@ -66312,7 +66326,9 @@ ${clone.innerHTML}
         const note = document.getElementById('clbUmapClusterNote');
         if (note) {
             const c = this._umapClusterCache;
-            note.textContent = colorBy === 'cluster' && c
+            note.textContent = colorBy === 'usage' ? `Literature use: papers in Europe PMC that name the cell line${this._clUsageWhen() ? ', counted ' + this._clUsageWhen() : ''}. Very common 2,000 or more, common 300 or more, uncommon 30 or more, rare under 30.`
+                : colorBy === 'access' ? `Cell banks: Cellosaurus distributor records${this._clUsageWhen() ? ', collected ' + this._clUsageWhen() : ''}.`
+                : colorBy === 'cluster' && c
                 ? `How the clusters are made: k-means on the two axes shown, so cell lines that sit together in this plot share a cluster. ${c.auto ? `${c.found} clusters separated best (mean silhouette, 2 to 10 tried; when one more cluster is nearly as good, the finer split is used). If you see more or fewer, set the number in the menu beside Color by` : `The number, ${c.found}, was set by hand`}. Clusters describe this picture: they change with the axes, the data and the cell lines included. Select one and press Compare with the rest to see what sets it apart.`
                 : '';
         }
@@ -66353,10 +66369,14 @@ ${clone.innerHTML}
         const d = this._clbUmapData;
         if (!d?.cellLines?.length) return;
         const order = this._umapGroups?.names || [];
-        const rows = d.cellLines.map((cl, i) => [this.getCellLineName(cl), d.categories[i]])
-            .sort((p, q) => (order.indexOf(p[1]) - order.indexOf(q[1])) || p[0].localeCompare(q[0]));
-        const text = 'Cell line\tGroup\n' + rows.map(r => r.join('\t')).join('\n');
-        navigator.clipboard.writeText(text).then(() => this.showCopyNotification(`Copied ${rows.length} cell lines with their group (${order.length} groups)`));
+        const rows = d.cellLines.map((cl, i) => {
+            const u = this._clUsageOf(cl);
+            return [this.getCellLineName(cl), d.categories[i], this.getCellLineLineage(cl) || '', this.getCellLineSublineage(cl) || '',
+                u?.pubs ?? '', this._clUsageTier(cl)?.label || (u ? 'Not counted' : ''), this._clDistributors(cl).map(x => x.bank).join('; ')];
+        }).sort((p, q) => (order.indexOf(p[1]) - order.indexOf(q[1])) || String(p[0]).localeCompare(String(q[0]), undefined, { numeric: true }));
+        const head = ['Cell line', 'Group', 'Tissue', 'Subtype', `Papers (Europe PMC${this._clUsageWhenTail()})`, 'Literature use', 'Cell banks'];
+        const text = [head, ...rows].map(r => r.join('\t')).join('\n');
+        navigator.clipboard.writeText(text).then(() => this.showCopyNotification(`Copied ${rows.length} cell lines with group, tissue, literature use and cell banks (${order.length} groups)`));
     }
 
     // One row per group: the tissues, subtypes and mutations that are more
@@ -66460,7 +66480,7 @@ ${clone.innerHTML}
         const notes = [
             [`${title || (isPca ? 'PCA' : 'UMAP')}, cell lines by cluster`],
             [`Clusters: k-means on the two plotted axes, ${cInfo?.found || ''} clusters${cInfo?.auto ? ' picked automatically' : ' set by hand'}. They describe this plot and change with the axes, data and cell lines included.`],
-            ['Papers: Europe PMC full-text count of the cell line name. Cell banks: Cellosaurus distributor records.'],
+            [`Papers: Europe PMC full-text count of the cell line name. Cell banks: Cellosaurus distributor records. Both collected ${this._clUsageWhen() || 'when the data was built'}.`],
         ];
         const csv = [...notes, head, ...rows].map(r => r.map(q).join(',')).join('\n');
         this.downloadFile(csv, csvName(`correlate_${isPca ? 'pca' : 'umap'}_clusters`), 'text/csv');
@@ -74421,7 +74441,7 @@ ${clone.innerHTML}
                 ? `   A principal component is a direction through the data along which the cell lines spread out most; the first explains the most, the second the next most, and so on.${explained ? `\n   Variance explained by the first components: ${explained.slice(0, 5).map((e, i) => `PC${i + 1} ${(e * 100).toFixed(1)} percent`).join(', ')}.` : ''}\n   Distances on a PCA plot are meaningful in the plotted directions, and the components can be read back to the genes that drive them (the loadings option shows this).\n   The loadings figure draws the four genes with the largest weight on each plotted axis, as arrows whose ends are each gene's weights on the two axes. A component that many genes share gives each of them a small weight, so the arrows along the first component can be shorter than those along the second even though the first explains more; Top Genes lists the weights per component.`
                 : '   UMAP is a non-linear method: it preserves which cell lines are near each other, and it does NOT preserve distances between clusters. How far apart two groups sit on a UMAP plot is not a measure of how different they are, and the size of a cluster is not a measure of anything. Re-running UMAP will move the picture even on the same data.'),
             'MARKS ON THE PLOT\n'
-            + `   Points are colored by ${({ subtissue: 'subtype', usage: 'literature use (papers in Europe PMC)', access: 'cell bank availability (Cellosaurus)', cluster: `cluster (k-means on the two plotted axes, ${this._umapClusterCache?.found || ''} clusters${this._umapClusterCache?.auto ? ', the number with the best mean silhouette, or one more when that is nearly as good' : ', number set by hand'}; clusters describe this picture and change with the axes shown)` })[v('clbUmapColorBy')] || 'tissue'}${v('clbUmapColorGene') ? `, or by ${v('clbUmapColorGene')} ${v('clbUmapColorGeneType') === 'expr' ? 'expression' : 'gene effect'} where that is set` : ''}.\n`
+            + `   Points are colored by ${({ subtissue: 'subtype', usage: `literature use (papers in Europe PMC${this._clUsageWhenTail()})`, access: `cell bank availability (Cellosaurus${this._clUsageWhenTail()})`, cluster: `cluster (k-means on the two plotted axes, ${this._umapClusterCache?.found || ''} clusters${this._umapClusterCache?.auto ? ', the number with the best mean silhouette, or one more when that is nearly as good' : ', number set by hand'}; clusters describe this picture and change with the axes shown)` })[v('clbUmapColorBy')] || 'tissue'}${v('clbUmapColorGene') ? `, or by ${v('clbUmapColorGene')} ${v('clbUmapColorGeneType') === 'expr' ? 'expression' : 'gene effect'} where that is set` : ''}.\n`
             + (lasso ? `   ${this._mNum(lasso)} point${lasso === 1 ? ' is' : 's are'} lasso-selected. A lasso is a selection made by hand; it does not change the projection.\n` : '   No lasso selection is active.\n')
             + ((gA || gB) ? `   Gate A holds ${this._mNum(gA)} cell lines and gate B holds ${this._mNum(gB)}. Gates are rectangles placed by hand, not thresholds.\n` : '   No gates were placed on the plot.\n'),
             ...(this._umapRank?.rows?.length ? [`GENE-CLASS RANKING (Rank gene classes)\n   For each curated class, PC1's share of the total variance was computed on ${this._umapRank.dataWord} for ${this._mNum(this._umapRank.nCL)} cell lines (${this._umapRank.cohort}), using the class's most variable genes (up to 1,000 per layer) exactly as a run on that class would, and compared with ${this._umapRank.nRandom} random gene sets of the same size drawn from all genes in the data (seeded, so the table is reproducible). The ratio is the class's PC1 share over the random median; raw PC1 shares favor small sets, the ratio does not.\n   Top classes: ${this._umapRank.rows.slice(0, 5).map(r => `${r.label} ${(r.pc1 * 100).toFixed(1)} percent vs ${(r.med * 100).toFixed(1)} random (ratio ${r.ratio.toFixed(2)})`).join('; ')}.\n   A class above random shares more structure than chance among these cell lines; it does not make that class the right one to look at.`] : []),
