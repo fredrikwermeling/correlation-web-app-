@@ -66709,6 +66709,16 @@ ${clone.innerHTML}
         const allCount = {};
         categories.forEach(c => { allCount[c] = (allCount[c] || 0) + 1; });
         const colorRank = new Map(Object.keys(allCount).sort((p, q) => allCount[q] - allCount[p]).map((c, i) => [c, i]));
+        // The key has a fixed width beside the plot; a long group name is
+        // broken over lines there instead of running out of it.
+        const wrapKey = (s, max = 24) => {
+            const out = []; let cur = '';
+            for (const w of String(s).split(' ')) {
+                if (cur && (cur + ' ' + w).length > max) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+            }
+            if (cur) out.push(cur);
+            return out.join('<br>');
+        };
         const buildCategoryTraces = (indices, showLegend) => {
             const catGroups = {};
             indices.forEach(i => {
@@ -66728,7 +66738,7 @@ ${clone.innerHTML}
                 return {
                     x: idx.map(i => x[i]), y: idx.map(i => y[i]),
                     text: idx.map(i => makeHoverText(i)), customdata: idx.map(i => cellLines[i]),
-                    mode: 'markers', type: 'scattergl', name: `${cat} (${idx.length})`,
+                    mode: 'markers', type: 'scattergl', name: wrapKey(`${cat} (${idx.length})`), _plainName: `${cat} (${idx.length})`,
                     legendrank: ordered ? 1000 - ci : undefined,
                     marker: oc ? { size: markerSize, color: oc, opacity: 0.9, line: { width: 0.5, color: '#6b7280' } } : CorrelationExplorer.categoryMarker(colorRank.get(cat) ?? ci, markerSize, 0.85),
                     hoverinfo: 'text', showlegend: showLegend
@@ -66773,7 +66783,7 @@ ${clone.innerHTML}
             plotDiv.style.height = ''; plotDiv.style.minHeight = '';
             const mL = 52, mR = 8, mT = 34, mB = 46;
             const keyTraces = buildCategoryTraces(allIdx, false);
-            const key = keyTraces.map(t => `<div style="display:flex; align-items:center; gap:7px; white-space:nowrap;"><span style="width:10px; height:10px; border-radius:50%; background:${this.esc(String(t.marker?.color || '#9ca3af'))}; border:1px solid rgba(0,0,0,0.25); flex:none;"></span>${this.esc(t.name)}</div>`).join('');
+            const key = keyTraces.map(t => `<div style="display:flex; align-items:center; gap:7px; white-space:nowrap;"><span style="width:10px; height:10px; border-radius:50%; background:${this.esc(String(t.marker?.color || '#9ca3af'))}; border:1px solid rgba(0,0,0,0.25); flex:none;"></span>${this.esc(t._plainName || t.name)}</div>`).join('');
             plotDiv.innerHTML = `<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-start;">`
                 + `<div id="umapAll" style="flex:none;"></div><div id="umapWT" style="flex:none;"></div><div id="umapMut" style="flex:none;"></div>`
                 + `<div style="font-size:12px; color:#374151; line-height:1.9; padding-top:${mT}px;">${key}</div></div>`;
