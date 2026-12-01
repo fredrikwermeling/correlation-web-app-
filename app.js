@@ -16469,6 +16469,13 @@ Results:
     // where a CSV with '.' decimals opens as text in a decimal-comma locale.
     downloadFile(content, filename, mimeType) {
         const isTable = /csv|tab-separated/i.test(mimeType || '') && typeof content === 'string';
+        // In a bundle every table is an Excel file, without asking.
+        if (isTable && !this._tableFormatChosen && this._bundleCapture) {
+            this._tableFormatChosen = true;
+            try { this._bundlePending.push(this._downloadXlsx(content, filename, mimeType)); }
+            finally { this._tableFormatChosen = false; }
+            return;
+        }
         if (isTable && !this._tableFormatChosen) {
             const pref = (() => { try { return localStorage.getItem('correlateTableFormat'); } catch (e) { return null; } })();
             const go = (fmt) => {
@@ -16491,6 +16498,8 @@ Results:
     }
 
     _saveBlob(blob, filename) {
+        // Collecting files for a bundle: keep the file instead of saving it.
+        if (this._bundleCapture) { this._bundleCapture.push({ blob, filename }); return; }
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -48395,6 +48404,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         }
         document.getElementById('clbWikiDownloadBtn')?.addEventListener('click', () => this.downloadCellLineWiki());
         document.getElementById('clbWikiExportGenesBtn')?.addEventListener('click', () => this.exportWikiCellLineGenesCSV());
+        document.getElementById('clbWikiBundleBtn')?.addEventListener('click', () => this.downloadCellLineBundle());
         // Gene-link clicks within the Wiki body open the GE modal (same UX as detail panel)
         document.getElementById('clbWikiBody')?.addEventListener('click', (e) => {
             const link = e.target.closest('.clb-gene-link');
@@ -59296,6 +59306,51 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         }
     }
 
+    // The Wiki's own downloads in one zip, in a folder named after the cell
+    // line. Each exporter runs as usual; _saveBlob hands the files over here.
+    async downloadCellLineBundle() {
+        const clId = this._wikiCellLineId;
+        if (!clId) { this.showCopyNotification?.('Open a cell line Wiki first.'); return; }
+        if (typeof JSZip === 'undefined') { this.showCopyNotification?.('The zip library did not load. Use the separate export buttons.'); return; }
+        const name = this.getCellLineName(clId) || clId;
+        const folder = name.replace(/[^A-Za-z0-9._-]/g, '') || 'cell_line';
+        const btn = document.getElementById('clbWikiBundleBtn');
+        const label = btn ? btn.textContent : '';
+        if (btn) { btn.textContent = 'Preparing\u2026'; btn.disabled = true; }
+        let files = [];
+        this._bundleCapture = []; this._bundlePending = [];
+        try {
+            await this.downloadCellLineWiki();
+            await this.exportWikiCellLineGenesCSV();
+            if (this.drugResponse?.compounds) this.exportWikiDrugResponseCSV();
+            await Promise.all(this._bundlePending);
+        } finally {
+            files = this._bundleCapture || [];
+            this._bundleCapture = null; this._bundlePending = null;
+            if (btn) { btn.textContent = label; btn.disabled = false; }
+        }
+        if (!files.length) { this.showCopyNotification?.('Nothing could be prepared. Use the separate export buttons.'); return; }
+        const version = document.getElementById('versionBadge')?.textContent?.trim() || '';
+        const zip = new JSZip(), dir = zip.folder(folder);
+        files.forEach(f => dir.file(f.filename, f.blob));
+        dir.file('README.txt', [
+            `${name} (${clId})`,
+            `Downloaded from Correlate${version ? ' ' + version : ''} on ${new Date().toISOString().slice(0, 10)}.`,
+            '',
+            'Files in this folder:',
+            ...files.map(f => `  ${f.filename}`),
+            '',
+            'The PDF is the cell line Wiki as shown in the app.',
+            'The full profile lists every gene with its gene effect (CRISPR knockout, DepMap), mRNA expression, mutations, fusions and copy number in this cell line.',
+            'The drug response file lists every PRISM compound with this cell line\'s AUC and how it compares with the other cell lines.',
+            '',
+            'Data from DepMap (Broad Institute), Cellosaurus and Europe PMC. Please acknowledge DepMap when using this data in publications.',
+        ].join('\n'));
+        const blob = await zip.generateAsync({ type: 'blob' });
+        this._saveBlob(blob, `${folder}_Correlate.zip`);
+        this.showCopyNotification?.(`Downloaded ${files.length} files for ${name} in one zip`);
+    }
+
     async exportWikiCellLineGenesCSV() {
         const clId = this._wikiCellLineId;
         if (!clId) { alert('Open a cell-line Wiki first.'); return; }
@@ -59571,7 +59626,8 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                         pdf.setTextColor(150);
                         pdf.text(`${i} / ${total}`, pageW / 2, pageH - margin / 2, { align: 'center' });
                     }
-                    pdf.save(fileName);
+                    if (this._bundleCapture) this._bundleCapture.push({ blob: pdf.output('blob'), filename: fileName });
+                    else pdf.save(fileName);
                     pdfDone = true;
                 } catch (e) {
                     console.warn('jsPDF wiki export failed, falling back to print view:', e);
