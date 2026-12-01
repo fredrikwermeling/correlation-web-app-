@@ -64585,6 +64585,8 @@ ${clone.innerHTML}
             try { await this.runCLBUmap(); }
             finally {
                 this._umapRunning = false;
+                // A fresh run starts without labels; put the open cell line's name back.
+                this._umapLabelInspected();
                 if (this._umapAgain) { this._umapAgain = false; this._umapAutoRun(); }
             }
         }, 80);
