@@ -5678,7 +5678,7 @@ class CorrelationExplorer {
         const q = (filter || '').toLowerCase().trim();
         const matches = q ? items.filter(it => it.value.toLowerCase().includes(q)) : items;
         if (matches.length === 0) {
-            dd.innerHTML = `<div style="padding:10px 12px; color:#9ca3af;">No matching hotspot-mutated gene.</div>`;
+            dd.innerHTML = `<div style="padding:10px 12px; color:#9ca3af;">${opts.empty || 'No matching hotspot-mutated gene.'}</div>`;
             return;
         }
         const visible = matches.slice(0, 200);
@@ -5687,7 +5687,7 @@ class CorrelationExplorer {
             + `style="padding:6px 10px; cursor:pointer; border-bottom:1px solid #f3f4f6;" `
             + `onmouseover="this.style.background='#f0fdf4'" onmouseout="this.style.background=''">`
             + `<div style="font-weight:600; color:#374151;">${it.primary} `
-            + `<span style="color:#6b7280; font-weight:400; font-size:10px;">n=${it.count}</span></div>`
+            + `${it.count == null ? '' : `<span style="color:#6b7280; font-weight:400; font-size:10px;">n=${it.count}</span>`}</div>`
             + `<div style="font-size:10px; color:#9ca3af;">${it.secondary}</div>`
             + `</div>`
         ).join('');
@@ -48006,9 +48006,17 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // selection state the browser holds.
 
         let clbSearchTimer;
-        document.getElementById('clbSearch').addEventListener('input', () => {
+        const clbSearchInput = document.getElementById('clbSearch');
+        clbSearchInput.addEventListener('input', () => {
             clearTimeout(clbSearchTimer);
             clbSearchTimer = setTimeout(() => this.renderCellLineList(), 150);
+            this._renderClbSearchDropdown();
+        });
+        clbSearchInput.addEventListener('focus', () => this._renderClbSearchDropdown());
+        clbSearchInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') document.getElementById('clbSearchDropdown').style.display = 'none'; });
+        document.addEventListener('click', (e) => {
+            const dd = document.getElementById('clbSearchDropdown');
+            if (dd && !clbSearchInput.parentElement.contains(e.target)) dd.style.display = 'none';
         });
         document.getElementById('clbTissueFilter').addEventListener('change', () => {
             this.renderCellLineList();
@@ -49150,6 +49158,34 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // against NCI-H2087), simply returned an empty list with no hint that the
     // line is there under another spelling. Built once per open, from the same
     // names the list itself shows.
+    // Names matching what is typed, as the gene boxes suggest genes: the ones
+    // that start with it first. Letters and digits only, so A3 finds A-375.
+    _renderClbSearchDropdown() {
+        const dd = document.getElementById('clbSearchDropdown');
+        if (!dd) return;
+        const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+        const q = norm(document.getElementById('clbSearch').value);
+        if (!q) { dd.style.display = 'none'; return; }
+        const hits = [];
+        for (const cl of this.metadata.cellLines) {
+            const name = this.getCellLineName(cl), n = norm(name), at = n.indexOf(q);
+            if (at < 0) continue;
+            const sub = this.getCellLineSublineage(cl);
+            hits.push({ at, value: name, primary: this.esc(name), count: null,
+                secondary: this.esc(`${this.getCellLineLineage(cl) || ''}${sub ? ' \u00b7 ' + sub : ''}`) });
+        }
+        hits.sort((x, y) => (x.at ? 1 : 0) - (y.at ? 1 : 0) || x.value.localeCompare(y.value, undefined, { numeric: true }));
+        this._renderHotspotFilterDropdown('', {
+            dropdownId: 'clbSearchDropdown', inputId: 'clbSearch', items: hits.slice(0, 60),
+            empty: 'No cell line with that name.',
+            onSelect: () => {
+                this.renderCellLineList();
+                if (window.innerWidth <= 640) document.getElementById('clbListBar')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }
+        });
+        dd.style.display = 'block';
+    }
+
     _populateClbSearchSuggestions() {
         const dl = document.getElementById('clbSearchOptions');
         if (!dl) return;
