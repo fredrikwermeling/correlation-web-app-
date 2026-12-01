@@ -6035,11 +6035,13 @@
                     <span class="clb-umap-sep"></span>
                     <button id="clbUmapCopyBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Copy the names of the selected cell lines to the clipboard, one per line">Copy names</button>
                     <button id="clbUmapSelectInListBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Tick the selected cell lines in the Cell Line Browser list, so its exports and analyses use them">Tick in Cell Line Browser</button>
+                    <button id="clbUmapCompareBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Compare the selected cell lines with the other cell lines in the plot: where they come from, genetic alterations, gene effect and expression. The selection is also ticked in the Cell Line Browser.">Compare with the rest</button>
                     <button id="clbUmapRunSelectedBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Run the analysis again with only the selected cell lines (at least 15)">New analysis with only these</button>
                     <span id="clbUmapSelectedCount" style="font-size:11px; color:#374151; font-weight:600; display:inline-block; min-width:84px;"></span>
                     <span class="clb-umap-sep"></span>
                     <button id="clbUmapCopyGroupsBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Copy every cell line in the plot with the group it belongs to, as a two-column table">Copy all groups as a table</button>
                 </div>
+                <div id="clbUmapClusterNote" style="font-size:11px; color:#6b7280; line-height:1.4; max-width:900px;"></div>
             </div>
             <!-- ===== V2 ONLY: gates (UMAP lasso comparison) =====
                  Inside the V2-only dimensionality-reduction block already. -->
@@ -6311,7 +6313,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_48"></script>
+    <script src="app.js?v=v92_49"></script>
     <script src="tour.js?v=v92_28"></script>
 </body>
 </html>

@@ -48691,6 +48691,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         document.getElementById('clbUmapSelectInListBtn').addEventListener('click', () => this.clbUmapSelectInList());
         document.getElementById('clbUmapCopyGroupsBtn')?.addEventListener('click', () => this.clbUmapCopyGroups());
         document.getElementById('clbUmapRunSelectedBtn')?.addEventListener('click', () => this.clbUmapRunSelected());
+        document.getElementById('clbUmapCompareBtn')?.addEventListener('click', () => this.clbUmapCompareSelected());
         document.getElementById('clbUmapClusterK')?.addEventListener('change', () => {
             if (document.getElementById('clbUmapColorBy').value === 'cluster') document.getElementById('clbUmapColorBy').dispatchEvent(new Event('change'));
         });
@@ -59884,6 +59885,7 @@ ${clone.innerHTML}
         this._geInspectCustom = null;
         this._geInspectCustomRaw = '';
         this._geInspectCustomNote = '';
+        this._geInspectCustomPlot = false;
     }
 
     setGEInspectScope(scope) {
@@ -60207,7 +60209,7 @@ ${clone.innerHTML}
     _geInspectComparatorWords(scope, lineageText, g, grpCount) {
         if (scope === 'custom') {
             return this._geInspectCustomNote
-                ? `a list you pasted, ${this._geInspectCustomNote}`
+                ? (this._geInspectCustomPlot ? 'the other cell lines in the PCA / UMAP plot' : `a list you pasted, ${this._geInspectCustomNote}`)
                 : 'a list you pasted';
         }
         if (scope === 'lineage') return `the rest of ${lineageText || 'the same lineage'}`;
@@ -60252,6 +60254,7 @@ ${clone.innerHTML}
                 ? `None of the ${parsed.total} name${parsed.total === 1 ? '' : 's'} matched a cell line in the panel.`
                 : 'Paste some cell line names first.';
         } else {
+            this._geInspectCustomPlot = false;
             this._geInspectCustom = parsed.matched;
             this._geInspectCustomNote = parsed.unmatched.length
                 ? `${parsed.matched.size} matched. Not recognized: ${parsed.unmatched.slice(0, 8).join(', ')}${parsed.unmatched.length > 8 ? ` and ${parsed.unmatched.length - 8} more` : ''}.`
@@ -66164,6 +66167,13 @@ ${clone.innerHTML}
             });
         }
         if (this._umapPickedGroups.size) this._umapApplyPickedGroups();
+        const note = document.getElementById('clbUmapClusterNote');
+        if (note) {
+            const c = this._umapClusterCache;
+            note.textContent = colorBy === 'cluster' && c
+                ? `How the clusters are made: k-means on the two axes shown, so cell lines that sit together in this plot share a cluster. ${c.auto ? `${c.found} clusters is the number that separated best (highest mean silhouette, 2 to 10 tried)` : `The number, ${c.found}, was set by hand`}. Clusters describe this picture: they change with the axes, the data and the cell lines included. Select one and press Compare with the rest to see what sets it apart.`
+                : '';
+        }
     }
 
     _umapToggleGroup(name) {
@@ -66205,6 +66215,27 @@ ${clone.innerHTML}
             .sort((p, q) => (order.indexOf(p[1]) - order.indexOf(q[1])) || p[0].localeCompare(q[0]));
         const text = 'Cell line\tGroup\n' + rows.map(r => r.join('\t')).join('\n');
         navigator.clipboard.writeText(text).then(() => this.showCopyNotification(`Copied ${rows.length} cell lines with their group (${order.length} groups)`));
+    }
+
+    // The Cell Line Browser's own selection vs rest, on the selected points.
+    // "The rest" is the other plotted cell lines when the plot holds a subset.
+    clbUmapCompareSelected() {
+        const sel = this._clbUmapSelectedPoints, d = this._clbUmapData;
+        if (!sel?.size || !d) { this.showCopyNotification('No cell lines selected. Click a group under the plot, or switch on Lasso select and draw around some.'); return; }
+        const rest = d.cellLines.filter(cl => !sel.has(cl));
+        if (!rest.length) { this.showCopyNotification('Every cell line in the plot is selected, so there is nothing to compare with.'); return; }
+        this._clbSelectedCellLines = new Set(sel);
+        this.renderCellLineList();
+        this.updateClbSelectionCount();
+        this._resetGEInspectScope();
+        if (d.cellLines.length < this.metadata.cellLines.length) {
+            this._geInspectScope = 'custom';
+            this._geInspectCustom = new Set(rest);
+            this._geInspectCustomRaw = rest.map(cl => this.getCellLineName(cl)).join('\n');
+            this._geInspectCustomNote = `${rest.length} cell lines, the others in the plot.`;
+            this._geInspectCustomPlot = true;
+        }
+        this._runBusy({ button: 'clbUmapCompareBtn', label: 'Comparing' }, () => this.inspectSelectionGE());
     }
 
     clbUmapRunSelected() {
