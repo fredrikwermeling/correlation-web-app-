@@ -422,6 +422,7 @@
 
         /* A label and its controls: one unit, laid out by the row on desktop. */
         .umap-grp { display: contents; }
+        .umap-tab-item { white-space: nowrap; }
         .umap-chips { display:flex; flex-wrap:wrap; gap:5px; max-width:900px; }
         .umap-chip { display:inline-flex; align-items:center; gap:5px; font-size:11px; line-height:1; padding:4px 9px; border:1px solid #d1d5db; border-radius:999px; background:#fff; color:#374151; cursor:pointer; font-family:inherit; }
         .umap-chip:hover { border-color:#5d9239; }
@@ -2716,6 +2717,10 @@
             #selectionInspectSubtitle.is-open::after { content: none; }
             #clbUmapBody .umap-grp { display: flex; flex: 0 0 100%; align-items: center; gap: 7px; flex-wrap: nowrap; min-width: 0; }
             #clbUmapBody .umap-grp #clbUmapColorGene { flex: 1 1 60px; min-width: 60px; width: auto !important; }
+            /* The summary table fits the screen: entries wrap instead of scrolling sideways. */
+            .umap-tab-item { white-space: normal; margin-bottom: 3px; }
+            #clbUmapGroupTable table { width: 100%; font-size: 12px !important; }
+            #clbUmapGroupTable td, #clbUmapGroupTable th { padding: 5px 5px !important; white-space: normal !important; }
             #clbUmapSection { padding: 0 4px 8px !important; }
             #clbUmapCard { margin-top: 4px !important; }
             #clbUmapComponentRow, #clbUmapLoadingsSidecar, #clbUmapSelectionControls .clb-umap-sep { display: none !important; }
@@ -6057,7 +6062,7 @@
                     <button id="clbUmapCopyGroupsBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Copy every cell line in the plot with the group it belongs to, as a two-column table">Copy all groups as a table</button>
                 </div>
                 <div id="clbUmapClusterNote" style="font-size:11px; color:#6b7280; line-height:1.4; max-width:900px;"></div>
-                <div id="clbUmapGroupTable" style="width:100%; max-width:1100px; overflow-x:auto;"></div>
+                <div id="clbUmapGroupTable" style="width:100%; max-width:1100px; overflow-x:auto; -webkit-text-size-adjust:100%; text-size-adjust:100%;"></div>
             </div>
             <!-- ===== V2 ONLY: gates (UMAP lasso comparison) =====
                  Inside the V2-only dimensionality-reduction block already. -->
@@ -6329,7 +6334,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_54"></script>
+    <script src="app.js?v=v92_55"></script>
     <script src="tour.js?v=v92_28"></script>
 </body>
 </html>

@@ -66252,7 +66252,7 @@ ${clone.innerHTML}
             const rowOf = (cl) => ({ cellLineId: cl, lineage: this.getCellLineLineage(cl) });
             const pct = (v) => `${Math.round(v)}%`;
             const cell = (items) => items.length
-                ? items.map(t => `<div style="white-space:nowrap;">${t.name} <b>${pct(t.a)}</b> <span style="color:#9ca3af;">vs ${pct(t.b)}</span></div>`).join('')
+                ? items.map(t => `<div class="umap-tab-item">${t.name} <b>${pct(t.a)}</b> <span style="color:#9ca3af;">vs ${pct(t.b)}</span></div>`).join('')
                 : '<span style="color:#9ca3af;">nothing stands out</span>';
             const td = 'padding:6px 8px; border-bottom:1px solid #f3f4f6; vertical-align:top;';
             const rows = g.names.map(nm => {
