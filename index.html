@@ -420,6 +420,8 @@
             white-space: nowrap;
         }
 
+        /* A label and its controls: one unit, laid out by the row on desktop. */
+        .umap-grp { display: contents; }
         .umap-chips { display:flex; flex-wrap:wrap; gap:5px; max-width:900px; }
         .umap-chip { display:inline-flex; align-items:center; gap:5px; font-size:11px; line-height:1; padding:4px 9px; border:1px solid #d1d5db; border-radius:999px; background:#fff; color:#374151; cursor:pointer; font-family:inherit; }
         .umap-chip:hover { border-color:#5d9239; }
@@ -2712,6 +2714,8 @@
             #selectionInspectSubtitle::after { content: 'more'; position: absolute; right: 0; bottom: 0; padding-left: 26px; color: #4c782e; font-weight: 600; background: linear-gradient(90deg, rgba(243,250,238,0), #f3faee 40%); }
             #selectionInspectSubtitle.is-open { max-height: none; }
             #selectionInspectSubtitle.is-open::after { content: none; }
+            #clbUmapBody .umap-grp { display: flex; flex: 0 0 100%; align-items: center; gap: 7px; flex-wrap: nowrap; min-width: 0; }
+            #clbUmapBody .umap-grp #clbUmapColorGene { flex: 1 1 60px; min-width: 60px; width: auto !important; }
             #clbUmapSection { padding: 0 4px 8px !important; }
             #clbUmapCard { margin-top: 4px !important; }
             #clbUmapComponentRow, #clbUmapLoadingsSidecar, #clbUmapSelectionControls .clb-umap-sep { display: none !important; }
@@ -5921,6 +5925,7 @@
                     <option value="auto">Auto number</option>
                     <option value="2">2 clusters</option><option value="3">3 clusters</option><option value="4">4 clusters</option><option value="5">5 clusters</option><option value="6">6 clusters</option><option value="7">7 clusters</option><option value="8">8 clusters</option><option value="9">9 clusters</option><option value="10">10 clusters</option><option value="11">11 clusters</option><option value="12">12 clusters</option>
                 </select>
+                <span class="umap-grp">
                 <span class="clb-umap-lbl">or by gene</span>
                 <input type="text" id="clbUmapColorGene" class="clb-umap-ctl" placeholder="Symbol" style="width:110px;" autocomplete="off">
                 <select id="clbUmapColorGeneType" class="clb-umap-ctl">
@@ -5933,10 +5938,13 @@
                     <option value="">Highlight gene…</option>
                 </select>
                 <span id="clbUmapColorGeneStatus" class="clb-umap-lbl"></span>
+                </span>
                 <span class="clb-umap-sep"></span>
+                <span class="umap-grp">
                 <span class="clb-umap-lbl">Labels</span>
                 <button id="clbUmapLabelTopBtn" class="clb-umap-btn" title="Name the 15 most-used cell lines in the plot (by papers), as landmarks for finding your way around it">Most used cell lines</button>
                 <button id="clbUmapClearLabelsBtn" class="clb-umap-btn" title="Remove all cell-line labels from the plot" style="display:none;">Clear labels</button>
+                </span>
             </div>
             <!-- Row 3: axes and size (shown once there is a plot) -->
             <div id="clbUmapComponentRow" class="clb-umap-row" style="display:none;">
@@ -6321,7 +6329,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_53"></script>
+    <script src="app.js?v=v92_54"></script>
     <script src="tour.js?v=v92_28"></script>
 </body>
 </html>
