@@ -2704,6 +2704,15 @@
             /* Strip secondary controls / decorative chrome so the chart + key
                text get the space. Tagged elements keep working on desktop. */
             .mobile-hide { display: none !important; }
+            #clbUmapSection { padding: 0 4px 8px !important; }
+            #clbUmapCard { margin-top: 4px !important; }
+            #clbUmapComponentRow, #clbUmapLoadingsSidecar, #clbUmapSelectionControls .clb-umap-sep { display: none !important; }
+            #clbUmapPlotWrap { padding: 4px !important; }
+            #clbUmapBody .clb-umap-row .clb-umap-head { flex: 0 0 100%; }
+            #clbUmapBody .clb-umap-row .clb-umap-sep { display: none; }
+            #clbUmapBody .clb-umap-row .clb-umap-ctl, #clbUmapBody .clb-umap-row .clb-umap-btn { height: 34px; font-size: 14px; }
+            .umap-chip { font-size: 13px; padding: 7px 11px; }
+            #clbUmapSelectionControls .btn { font-size: 13px !important; min-height: 34px; }
             /* No exports anywhere on phones: hide every remaining CSV / AI
                (.json.gz) data-export button (PNG/SVG already hidden elsewhere). */
             #downloadScatterCSV, #downloadTissueCSV, #scatterAnalyzeWithAI,
@@ -5728,7 +5737,7 @@
               <button id="clbInspectGEBtn" class="btn btn-outline btn-sm" style="color:#5d9239; border-color:#6ba544;" title="Compare the selected cell lines against every other cell line, gene by gene. Fast (~seconds).">Inspect selected vs rest</button>
               <button id="clbCompareGroupsBtn" class="btn btn-outline btn-sm" style="color:#5d9239; border-color:#6ba544;" aria-expanded="false" title="Compare two groups of cell lines against each other, gene by gene, instead of one group against the rest">Compare two groups &#9662;</button>
               <span class="clb-sep"></span>
-            <button id="clbUmapOpenBtn" class="btn btn-outline btn-sm mobile-hide" title="Open PCA / UMAP of the cell lines in a large window: lasso selection, gates, loadings">PCA / UMAP</button>
+            <button id="clbUmapOpenBtn" class="btn btn-outline btn-sm" title="Open PCA / UMAP of the cell lines in a large window: lasso selection, gates, loadings">PCA / UMAP</button>
               <span class="clb-sep"></span>
               <button id="clbSendToBtn" class="btn btn-outline btn-sm" style="color:#5d9239; border-color:#6ba544;" title="Carry these cell lines over to another view: highlight them on a chart, or narrow that view to them.">Send to another view</button>
 
@@ -5844,19 +5853,19 @@
           </div>
         </div>
         <!-- ===== Dimensionality Reduction (PCA / UMAP), in every build =====
-             Everything lives inside #clbUmapSection. Hidden on phones, it is
-             a heavy interactive analysis. -->
-        <div id="clbUmapSection" class="mobile-hide" style="display:none; position:fixed; inset:0; z-index:1356; background:rgba(0,0,0,0.5); align-items:flex-start; justify-content:center; padding:0 20px 20px; overflow-y:auto;">
+             Everything lives inside #clbUmapSection. Phones get the plot,
+             the Data and Color rows and the group buttons; the rest is hidden. -->
+        <div id="clbUmapSection" style="display:none; position:fixed; inset:0; z-index:1356; background:rgba(0,0,0,0.5); align-items:flex-start; justify-content:center; padding:0 20px 20px; overflow-y:auto;">
           <div id="clbUmapCard" style="background:#fff; width:100%; max-width:min(98vw, 1600px); margin-top:20px; border-radius:8px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.25); position:relative;">
             <div style="position:sticky; top:0; z-index:4; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 18px; border-bottom:1px solid #e5e7eb; background:linear-gradient(90deg,#f3faee,#fff); border-radius:8px 8px 0 0;">
               <div><h3 style="margin:0; font-size:17px; color:#4c782e;">Dimensionality reduction</h3>
-                <div id="clbUmapToggleHint" style="font-size:12px; color:var(--gray-500); margin-top:1px;">PCA or UMAP over the cell lines. The plot is drawn when this opens and again when a setting under Data changes.</div></div>
+                <div id="clbUmapToggleHint" class="mobile-hide" style="font-size:12px; color:var(--gray-500); margin-top:1px;">PCA or UMAP over the cell lines. The plot is drawn when this opens and again when a setting under Data changes.</div></div>
               <div class="clb-umap-row" style="margin:0 0 0 auto; flex-wrap:nowrap;">
-                <button id="clbUmapPngBtn" class="clb-umap-btn" title="Choose format, print size and resolution">Export image</button>
+                <button id="clbUmapPngBtn" class="clb-umap-btn mobile-hide" title="Choose format, print size and resolution">Export image</button>
                 <button class="clb-umap-btn mobile-hide" onclick="app._copyUmapPlot()" title="Copy this as an image to the clipboard (with the loadings when they are shown), ready to paste into an email or slide">Copy</button>
                 <button class="clb-umap-btn mobile-hide" onclick="app._umapExportAI()" title="Download this plot as a file for a language model: every point with its coordinates, group and color, the loadings and the labels, plus a picture, so it can be explained or redrawn">Export for AI</button>
                 <button class="clb-umap-btn mobile-hide" onclick="app.openMethods('umap')" title="Write out how this plot was made, as a methods paragraph and as a plain walk-through">Methods</button>
-                <button id="clbUmapAaBtn" class="clb-umap-btn" title="Settings">Settings</button>
+                <button id="clbUmapAaBtn" class="clb-umap-btn mobile-hide" title="Settings">Settings</button>
               </div>
               <button id="clbUmapCloseBtn" style="background:none; border:none; font-size:24px; cursor:pointer; line-height:1; color:#6b7280;" title="Close (Esc); the Cell Line Browser stays open behind">&times;</button>
             </div>
@@ -5949,7 +5958,7 @@
                 <span id="clbUmapLoadingsLabel" class="clb-umap-lbl" style="display:none;"></span>
             </div>
             <!-- Row 4: compare groups of cell lines, and the tables behind the plot -->
-            <div class="clb-umap-row">
+            <div class="clb-umap-row mobile-hide">
                 <span class="clb-umap-head">Compare</span>
                 <span class="clb-umap-lbl">Split by</span>
                 <select id="clbUmapSplitSource" class="clb-umap-ctl">
@@ -6022,7 +6031,7 @@
                 <div style="font-size:11px; color:#6b7280; line-height:1.4;"><b>Select cell lines:</b> click one or more groups, or switch on Lasso select and draw around some. Then use the buttons below.</div>
                 <div id="clbUmapGroupChips" class="umap-chips"></div>
                 <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                    <button id="clbUmapSelectBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Switch lasso selection on or off. While it is off, dragging on the plot does nothing.">Lasso select</button>
+                    <button id="clbUmapSelectBtn" class="btn btn-sm btn-outline mobile-hide" style="font-size:11px;" title="Switch lasso selection on or off. While it is off, dragging on the plot does nothing.">Lasso select</button>
                     <span class="clb-umap-sep"></span>
                     <button id="clbUmapCopyBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Copy the names of the selected cell lines to the clipboard, one per line">Copy names</button>
                     <button id="clbUmapSelectInListBtn" class="btn btn-sm btn-outline" style="font-size:11px;" title="Tick the selected cell lines in the Cell Line Browser list, so its exports and analyses use them">Tick in Cell Line Browser</button>
@@ -6302,7 +6311,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_46"></script>
+    <script src="app.js?v=v92_47"></script>
     <script src="tour.js?v=v92_28"></script>
 </body>
 </html>

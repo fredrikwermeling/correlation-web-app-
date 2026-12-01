@@ -65480,6 +65480,11 @@ ${clone.innerHTML}
         // data area (canvas minus left+right margin for tissue legend /
         // colorbar and top+bottom margin for title / axis) is actually square.
         // Keep the H input in sync so the slider reflects the real number.
+        // A phone gets the full screen width, with the key under the plot.
+        if (window.innerWidth <= 640) {
+            const side = Math.max(240, window.innerWidth - 26);
+            return { width: side, height: side + 40, phone: true };
+        }
         const LEFT = 60, RIGHT = 210, TOP = 50, BOTTOM = 58;
         const MIN_SIDE = 200;
         const w = parseInt(document.getElementById('clbUmapPlotWidth')?.value) || 600;
@@ -66375,6 +66380,13 @@ ${clone.innerHTML}
                 height: dims.height, width: dims.width,
                 legend: { font: { size: legendPx }, itemsizing: 'constant', tracegroupgap: legendPx >= 13 ? 4 : 1, x: 1.02, xanchor: 'left', y: 0.5, yanchor: 'middle' }
             };
+            if (dims.phone) {
+                // The group buttons under the plot carry the colors and counts.
+                layout.margin = { t: 40, r: 10, b: 52, l: 46, autoexpand: false };
+                layout.showlegend = false;
+                umapTitleAnn.font = { size: 13 };
+                umapYAnn.xshift = -32;
+            }
             Plotly.newPlot(plotDiv, traces, layout, {
                 responsive: true, displayModeBar: true,
                 displaylogo: false,
