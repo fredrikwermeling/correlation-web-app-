@@ -59783,7 +59783,7 @@ ${clone.innerHTML}
             <div style="display:grid; grid-template-rows:subgrid; grid-row:span 6; min-width:0;">
                 <div style="font-weight:700; color:#4c782e; font-size:13px;">${title}</div>
                 <div style="font-size:10px; color:#9ca3af; margin:2px 0 5px;">${note}</div>
-                <div id="ge${side}Volcano" style="width:100%; max-width:330px; aspect-ratio:1/1; border:1px solid #e5e7eb; border-radius:4px; margin:0 auto 6px;"></div>
+                <div id="ge${side}Volcano" style="width:100%; max-width:480px; aspect-ratio:1/1; border:1px solid #e5e7eb; border-radius:4px; margin:0 auto 6px;"></div>
                 <div id="ge${side}Labeled" style="width:100%; max-width:330px; margin:0 auto 6px; min-height:22px;"></div>
                 <div id="ge${side}Hint" style="font-size:10px; color:#9ca3af; margin-bottom:5px;"></div>
                 <div id="ge${side}Body" style="max-height:40vh; overflow-y:auto; border:1px solid #e5e7eb; border-radius:4px; align-self:start; width:100%;"></div>
@@ -61742,8 +61742,8 @@ ${clone.innerHTML}
                 ? { size: 6, color: hi.m, cmin: -1, cmax: 0.5, opacity: 0.9,
                     colorscale: [[0, '#7f2704'], [0.33, '#e66101'], [0.53, '#fdb863'], [0.667, '#c9ccd3'], [0.8, '#b2abd2'], [1, '#5e3c99']],
                     colorbar: { thickness: 7, len: 0.5, x: 1, xpad: 3, y: 0.02, yanchor: 'bottom', outlinewidth: 0,
-                                tickvals: [-1, -0.5, 0, 0.5], ticktext: ['≤ −1', '−0.5', '0', '≥ 0.5'], tickfont: { size: 8 }, ticklen: 2,
-                                title: { text: `Mean gene effect, ${words.selWord}`, side: 'right', font: { size: 8 } } } }
+                                tickvals: [-1, -0.5, 0, 0.5], ticktext: ['≤ −1', '−0.5', '0', '≥ 0.5'], tickfont: { size: Math.round(8 * Math.min(1.5, Math.max(1, (el.clientWidth || 300) / 330))) }, ticklen: 2,
+                                title: { text: `Mean gene effect, ${words.selWord}`, side: 'right', font: { size: Math.round(8 * Math.min(1.5, Math.max(1, (el.clientWidth || 300) / 330))) } } } }
                 : { size: 6, color: hi.x.map(v => v < 0 ? '#dc2626' : '#2563eb'), opacity: 0.85 } }
         ];
         if (found.x.length) {
@@ -61762,6 +61762,10 @@ ${clone.innerHTML}
         // el._geAutoHdr holds the automatic text, and whenever the text on the
         // chart is not that text, the user's version is carried over.
         const W = el.clientWidth || 300, H = el.clientHeight || 300;
+        // Text grows with the chart, from the sizes that suit a 330 px one.
+        const fk = Math.min(1.5, Math.max(1, W / 330));
+        const fz = (px) => Math.round(px * fk);
+        const mB = fz(38);
         const hdr = this._geVolcanoHeader;
         const headerAnns = [];
         let topMargin = 10;
@@ -61776,7 +61780,7 @@ ${clone.innerHTML}
             const curT = (el.layout?.annotations || []).find(a => a._tsRole === 'title');
             const curS = (el.layout?.annotations || []).find(a => a._tsRole === 'subtitle');
             const auto = el._geAutoHdr || {};
-            let titleText, subText, titleSize = 11, subSize = 8;
+            let titleText, subText, titleSize = fz(11), subSize = fz(8);
             if (curT && auto.title !== undefined && curT.text !== auto.title) {
                 titleText = curT.text; titleSize = curT.font?.size || titleSize;
             } else {
@@ -61796,7 +61800,7 @@ ${clone.innerHTML}
             topMargin = Math.round(6 + subBlock + (sLines ? 5 : 0) + titleBlock + 6);
             // Paper y-units run over the plot area, so pixel offsets above it
             // are converted against the height that remains under the margins.
-            const plotPx = Math.max(80, H - topMargin - 38);
+            const plotPx = Math.max(80, H - topMargin - mB);
             headerAnns.push({
                 text: titleText, xref: 'paper', yref: 'paper',
                 x: 0.5, y: 1 + (6 + subBlock + (sLines ? 5 : 0)) / plotPx,
@@ -61811,7 +61815,7 @@ ${clone.innerHTML}
             });
         }
         const layout = {
-            margin: { l: 44, r: isGE ? 46 : 10, t: topMargin, b: 38 },
+            margin: { l: fz(44), r: isGE ? fz(46) : 10, t: topMargin, b: mB },
             // Square, so the two measures are directly comparable by eye and
             // an exported figure is the shape people actually want a volcano
             // in. The container carries the 1:1 aspect ratio; height follows it.
@@ -61819,8 +61823,8 @@ ${clone.innerHTML}
             width: W,
             showlegend: false,
             hovermode: 'closest',
-            xaxis: { title: { text: xTitle, font: { size: 9 } }, tickfont: { size: 9 }, zeroline: true, zerolinecolor: '#9ca3af' },
-            yaxis: { title: { text: anyQ ? '−log10(q)' : '|Δ|', font: { size: 9 } }, tickfont: { size: 9 } },
+            xaxis: { title: { text: xTitle, font: { size: fz(9) } }, tickfont: { size: fz(9) }, zeroline: true, zerolinecolor: '#9ca3af' },
+            yaxis: { title: { text: anyQ ? '−log10(q)' : '|Δ|', font: { size: fz(9) } }, tickfont: { size: fz(9) } },
             // Placed properly once the chart is drawn, see below. Alternating
             // the labels above and below their dot was not enough: the hits
             // worth labeling are the ones that cluster, so two of them at
@@ -61832,7 +61836,7 @@ ${clone.innerHTML}
                 const isFound = foundLab.some(f => f.gene === r.gene);
                 return {
                     x: r.delta, y: yOf(r), text: this.gi(r.gene),
-                    font: { size: isFound ? Math.max(10, prevLabelSize || 0) : (prevLabelSize || 8),
+                    font: { size: isFound ? Math.max(fz(10), prevLabelSize || 0) : (prevLabelSize || fz(8)),
                             color: isFound ? '#b45309' : '#374151' },
                     showarrow: true, arrowhead: 0, arrowwidth: 0.7, arrowcolor: '#b8bec9',
                     standoff: 3,
