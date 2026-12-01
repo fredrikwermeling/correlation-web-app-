@@ -66172,6 +66172,7 @@ ${clone.innerHTML}
             });
         }
         if (this._umapPickedGroups.size) this._umapApplyPickedGroups();
+        this._umapRenderGroupTable();
         const note = document.getElementById('clbUmapClusterNote');
         if (note) {
             const c = this._umapClusterCache;
@@ -66220,6 +66221,57 @@ ${clone.innerHTML}
             .sort((p, q) => (order.indexOf(p[1]) - order.indexOf(q[1])) || p[0].localeCompare(q[0]));
         const text = 'Cell line\tGroup\n' + rows.map(r => r.join('\t')).join('\n');
         navigator.clipboard.writeText(text).then(() => this.showCopyNotification(`Copied ${rows.length} cell lines with their group (${order.length} groups)`));
+    }
+
+    // One row per group: the tissues, subtypes and mutations that are more
+    // common in it than in the other plotted cell lines. Same enrichment
+    // helpers as the comparison popout, so the numbers agree with it.
+    _umapRenderGroupTable() {
+        const box = document.getElementById('clbUmapGroupTable');
+        if (!box) return;
+        const g = this._umapGroups, d = this._clbUmapData;
+        const job = this._umapTableJob = (this._umapTableJob || 0) + 1;
+        if (!g || !d || g.names.length < 2 || g.names.length > 12) { box.innerHTML = ''; return; }
+        box.innerHTML = '<div style="font-size:11px; color:#9ca3af; margin-top:6px;">Summarizing the groups...</div>';
+        setTimeout(() => {
+            if (job !== this._umapTableJob) return;
+            const rowOf = (cl) => ({ cellLineId: cl, lineage: this.getCellLineLineage(cl) });
+            const pct = (v) => `${Math.round(v)}%`;
+            const cell = (items) => items.length
+                ? items.map(t => `<div style="white-space:nowrap;">${t.name} <b>${pct(t.a)}</b> <span style="color:#9ca3af;">vs ${pct(t.b)}</span></div>`).join('')
+                : '<span style="color:#9ca3af;">nothing stands out</span>';
+            const td = 'padding:6px 8px; border-bottom:1px solid #f3f4f6; vertical-align:top;';
+            const rows = g.names.map(nm => {
+                const A = g.groups[nm].map(rowOf), inA = new Set(g.groups[nm]);
+                const B = d.cellLines.filter(cl => !inA.has(cl)).map(rowOf);
+                const top = (stats, n) => stats.filter(t => t.nA >= 2 && t.pctA - t.pctB >= 10).sort((p, q) => (q.pctA - q.pctB) - (p.pctA - p.pctB)).slice(0, n)
+                    .map(t => ({ name: this.esc(t.tissue), a: t.pctA, b: t.pctB }));
+                const tissue = top(this._gateEnrichment(A, B, r => r.lineage || 'Unknown'), 3);
+                const sub = top(this._gateEnrichment(A, B, r => this.getCellLineSublineage(r.cellLineId) || r.lineage || 'Unknown'), 3);
+                const mut = this._gateMutationEnrichment(A, B).filter(m => m.tested && m.mutA >= 3 && m.diff >= 10 && m.pValue < 0.05)
+                    .sort((p, q) => q.diff - p.diff).slice(0, 4)
+                    .map(m => ({ name: `${this.gi(m.gene)} <span style="color:#6b7280;">${m.word}</span>`, a: m.pctA, b: m.pctB }));
+                return `<tr><td style="${td} white-space:nowrap;"><span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:${g.colors[nm] || '#e5e7eb'}; border:1px solid rgba(0,0,0,0.25); margin-right:5px;"></span><b>${this.esc(nm)}</b> <span style="color:#6b7280;">${A.length}</span>`
+                    + `<div><a href="#" data-umap-cmp="${this.esc(nm)}" style="font-size:10px; color:#4c782e;">Compare with the rest</a></div></td>`
+                    + `<td style="${td}">${cell(tissue)}</td><td style="${td}">${cell(sub)}</td><td style="${td}">${cell(mut)}</td></tr>`;
+            }).join('');
+            if (job !== this._umapTableJob) return;
+            const th = 'text-align:left; padding:5px 8px; border-bottom:1px solid #e5e7eb; color:#6b7280; font-weight:600;';
+            box.innerHTML = `<div style="font-size:11px; font-weight:700; color:#4c782e; text-transform:uppercase; letter-spacing:.05em; margin:10px 0 2px;">What stands out in each group</div>`
+                + `<div style="font-size:11px; color:#6b7280; margin-bottom:4px;">Share of the group, <span style="color:#9ca3af;">vs</span> share of the other cell lines in the plot. Listed when at least 10 points higher in the group. Mutations: hotspot and damaging, p &lt; 0.05 (chi-squared, not corrected for the number of genes).</div>`
+                + `<table style="border-collapse:collapse; font-size:11.5px; background:#fff; border:1px solid #e5e7eb; border-radius:6px;"><thead><tr><th style="${th}">Group</th><th style="${th}">Tissue</th><th style="${th}">Subtype</th><th style="${th}">Mutations</th></tr></thead><tbody>${rows}</tbody></table>`;
+            if (!box._wired) {
+                box._wired = true;
+                box.addEventListener('click', (e) => {
+                    const a = e.target.closest('[data-umap-cmp]');
+                    if (!a) return;
+                    e.preventDefault();
+                    this._umapPickedGroups = new Set([a.dataset.umapCmp]);
+                    this._umapApplyPickedGroups();
+                    this.clbUmapCompareSelected();
+                });
+            }
+        }, 30);
     }
 
     // The Cell Line Browser's own selection vs rest, on the selected points.
