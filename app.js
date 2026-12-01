@@ -48324,6 +48324,16 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 umapSec.scrollTop = 0;
                 // Expression is the default input; fetch it now so Run does not wait.
                 if (document.getElementById('clbUmapDataType')?.value !== 'ge') this.loadExpressionData?.().catch(() => { });
+                // A list that changed since the last visit is what the user now
+                // wants plotted, whatever the menu was left on.
+                const visSig = (this._clbVisibleCellLines || []).join(',');
+                const tSel = document.getElementById('clbUmapTissueFilter');
+                if (tSel && visSig !== this._umapSeenVisSig && tSel.value !== '__visible__' && tSel.querySelector('option[value="__visible__"]')) {
+                    tSel.value = '__visible__';
+                    this._populateUmapSubtypeFilter();
+                }
+                this._umapSeenVisSig = visSig;
+                this._syncUmapVisibleOpt();
                 this._umapAutoRun();
                 const plot = document.getElementById('clbUmapPlot');
                 if (plot?.data && window.Plotly) { try { Plotly.Plots.resize(plot); } catch (e) { /* not drawn yet */ } }
@@ -63559,9 +63569,12 @@ ${clone.innerHTML}
             const bw = document.getElementById('clbUmapPlotWidth'); if (bw) bw.value = this._umapNormalW || 600;
             const bb = document.getElementById('clbUmapBigBtn'); if (bb) bb.textContent = 'Large plot';
         }
-        document.getElementById('clbUmapTissueFilter').value = '';
+        // Back to the default: the cell lines the browser's filters leave.
+        const tSel = document.getElementById('clbUmapTissueFilter');
+        tSel.value = tSel.querySelector('option[value="__visible__"]') ? '__visible__' : '';
         document.getElementById('clbUmapSubtypeFilter').value = '';
         document.getElementById('clbUmapSubtypeFilter').style.display = 'none';
+        this._syncUmapVisibleOpt();
         document.getElementById('clbUmapMarkerSize').value = '9';
         document.getElementById('clbUmapComponentRow').style.display = 'none';
         document.getElementById('clbUmapLoadingsToggle').style.display = 'none';
@@ -65808,14 +65821,19 @@ ${clone.innerHTML}
         if (clearBtn) clearBtn.style.display = clicked.size > 0 ? '' : 'none';
     }
 
-    // Labels the n most-used plotted lines, added to any labels already set.
-    _labelUmapMostUsed(n) {
+    // Names the well-used plotted cell lines, added to any labels already
+    // set: the common and very common ones by papers, at most n, and never
+    // fewer than the three most used, so a small or obscure set still gets
+    // its landmarks.
+    _labelUmapMostUsed(n = 15) {
         if (!this._clbUmapData) return;
         if (!this._clbUmapClickedLabels) this._clbUmapClickedLabels = new Set();
-        this._clbUmapData.cellLines
+        const commonMin = this._clUsageTiers().find(t => t.key === 'common')?.min ?? 300;
+        const ranked = this._clbUmapData.cellLines
             .filter(cl => this._clUsageOf(cl)?.pubs != null)
-            .sort((a, b) => this._clUsageOf(b).pubs - this._clUsageOf(a).pubs)
-            .slice(0, n)
+            .sort((a, b) => this._clUsageOf(b).pubs - this._clUsageOf(a).pubs);
+        const common = ranked.filter(cl => this._clUsageOf(cl).pubs >= commonMin).slice(0, n);
+        (common.length >= 3 ? common : ranked.slice(0, Math.min(3, n)))
             .forEach(cl => this._clbUmapClickedLabels.add(cl));
         this._updateUmapLabelAnnotations();
     }
