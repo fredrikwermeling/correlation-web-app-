@@ -2704,6 +2704,14 @@
             /* Strip secondary controls / decorative chrome so the chart + key
                text get the space. Tagged elements keep working on desktop. */
             .mobile-hide { display: none !important; }
+            /* Comparison popout: a short header, tap the text to read all of it. */
+            #selectionInspectModal .modal-header { padding: 8px 12px; align-items: flex-start; }
+            #selectionInspectModal .modal-header .btn { display: none !important; }
+            #selectionInspectTitle { font-size: 16px; line-height: 1.25; }
+            #selectionInspectSubtitle { max-height: 2.9em; overflow: hidden; position: relative; line-height: 1.4; }
+            #selectionInspectSubtitle::after { content: 'more'; position: absolute; right: 0; bottom: 0; padding-left: 26px; color: #4c782e; font-weight: 600; background: linear-gradient(90deg, rgba(243,250,238,0), #f3faee 40%); }
+            #selectionInspectSubtitle.is-open { max-height: none; }
+            #selectionInspectSubtitle.is-open::after { content: none; }
             #clbUmapSection { padding: 0 4px 8px !important; }
             #clbUmapCard { margin-top: 4px !important; }
             #clbUmapComponentRow, #clbUmapLoadingsSidecar, #clbUmapSelectionControls .clb-umap-sep { display: none !important; }
@@ -5076,7 +5084,7 @@
             <div class="modal-header">
                 <div style="flex:1 1 auto; min-width:0;">
                     <h3 id="selectionInspectTitle">Inspect selection</h3>
-                    <div id="selectionInspectSubtitle" style="font-size:11px; color:var(--gray-500); margin-top:1px;"></div>
+                    <div id="selectionInspectSubtitle" onclick="this.classList.toggle('is-open')" style="font-size:11px; color:var(--gray-500); margin-top:1px;"></div>
                 </div>
                 <button onclick="app.openSelectionInspectInNewTab()" class="btn btn-outline btn-sm" style="font-size:11px; padding:3px 8px; margin-right:8px; flex:0 0 auto; color:var(--green-700); border-color:var(--green-400);" title="Open this comparison (same cell lines, comparison group and cutoffs) in a new browser tab so you can keep working here">New tab &#8599;</button>
                 <button id="selectionInspectClose" class="modal-close" title="Close">&times;</button>
@@ -6314,7 +6322,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_51"></script>
+    <script src="app.js?v=v92_52"></script>
     <script src="tour.js?v=v92_28"></script>
 </body>
 </html>
