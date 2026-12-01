@@ -48354,6 +48354,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 }
                 this._umapSeenVisSig = visSig;
                 this._syncUmapVisibleOpt();
+                this._umapLabelInspected();
                 this._umapAutoRun();
                 const plot = document.getElementById('clbUmapPlot');
                 if (plot?.data && window.Plotly) { try { Plotly.Plots.resize(plot); } catch (e) { /* not drawn yet */ } }
@@ -65940,15 +65941,17 @@ ${clone.innerHTML}
             const text = this._clShortName(cellLines[i]);
             const off = this._clbUmapLabelOffsets?.get(cellLines[i]) || place(i, text);
             const gc = cats ? this._umapGroups?.colors?.[cats[i]] : null;
+            // The cell line open in the browser stands out: bold, heavier frame.
+            const isOpen = cellLines[i] === this._umapAutoLabel;
             labels.push({
                 x: x[i], y: y[i],
-                text,
-                showarrow: true, arrowhead: 0, arrowwidth: 0.8, arrowcolor: (gc && shade(gc, 0.8)) || '#6b7280', standoff: 4,
+                text: isOpen ? `<b>${text}</b>` : text,
+                showarrow: true, arrowhead: 0, arrowwidth: isOpen ? 1.4 : 0.8, arrowcolor: (gc && shade(gc, 0.8)) || '#6b7280', standoff: 4,
                 ax: off.ax, ay: off.ay,
                 _cl: cellLines[i], _dotLabel: cellLines[i],
                 font: { size: fs, color: (gc && shade(gc, 0.55)) || '#111827' },
                 bgcolor: 'rgba(255,255,255,0.92)',
-                bordercolor: (gc && shade(gc, 0.9)) || '#9ca3af', borderwidth: gc ? 0.8 : 0.5, borderpad: 2,
+                bordercolor: isOpen ? '#111827' : ((gc && shade(gc, 0.9)) || '#9ca3af'), borderwidth: isOpen ? 1.6 : (gc ? 0.8 : 0.5), borderpad: isOpen ? 3 : 2,
                 _isCellLineLabel: true
             });
         }
@@ -65970,8 +65973,24 @@ ${clone.innerHTML}
             .sort((a, b) => this._clUsageOf(b).pubs - this._clUsageOf(a).pubs);
         const common = ranked.filter(cl => this._clUsageOf(cl).pubs >= commonMin).slice(0, n);
         (common.length >= 3 ? common : ranked.slice(0, Math.min(3, n)))
-            .forEach(cl => this._clbUmapClickedLabels.add(cl));
+            .forEach(cl => { this._clbUmapClickedLabels.add(cl); if (cl === this._umapAutoLabel) this._umapAutoOnly = false; });
         this._updateUmapLabelAnnotations();
+    }
+
+    // The cell line open in the browser's side panel is named in the plot,
+    // so it can be found at once. It follows the panel: the name it put
+    // there last time goes when another cell line is opened.
+    _umapLabelInspected() {
+        const cl = this._clbInspectedCellLine || null;
+        if (!this._clbUmapClickedLabels) this._clbUmapClickedLabels = new Set();
+        const was = this._umapAutoLabel;
+        // Only a name this put there is taken away again; one the user also
+        // asked for (clicked, typed, most used) stays.
+        if (was && was !== cl && this._umapAutoOnly) this._clbUmapClickedLabels.delete(was);
+        if (was !== cl) this._umapAutoOnly = !!cl && !this._clbUmapClickedLabels.has(cl);
+        this._umapAutoLabel = cl;
+        if (cl) this._clbUmapClickedLabels.add(cl);
+        if (document.getElementById('clbUmapPlot')?.layout && this._clbUmapData) this._updateUmapLabelAnnotations();
     }
 
     // Labels typed by name. Letters and digits only are compared, so a375
@@ -65985,7 +66004,7 @@ ${clone.innerHTML}
         for (const cl of d.cellLines) { byName.set(norm(this.getCellLineName(cl)), cl); byName.set(norm(this._clShortName(cl)), cl); }
         if (!this._clbUmapClickedLabels) this._clbUmapClickedLabels = new Set();
         const missing = [];
-        for (const n of names) { const cl = byName.get(norm(n)); if (cl) this._clbUmapClickedLabels.add(cl); else missing.push(n); }
+        for (const n of names) { const cl = byName.get(norm(n)); if (cl) { this._clbUmapClickedLabels.add(cl); if (cl === this._umapAutoLabel) this._umapAutoOnly = false; } else missing.push(n); }
         this._updateUmapLabelAnnotations();
         if (missing.length) this.showCopyNotification?.(`Not in this plot: ${missing.join(', ')}`);
         return !missing.length;
@@ -66006,6 +66025,7 @@ ${clone.innerHTML}
     }
 
     _clearUmapLabels() {
+        this._umapAutoLabel = null; this._umapAutoOnly = false;
         this._clbUmapClickedLabels = new Set();
         this._clbUmapLabelOffsets = new Map();
         this._updateUmapLabelAnnotations();
