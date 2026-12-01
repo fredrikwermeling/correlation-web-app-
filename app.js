@@ -66328,7 +66328,6 @@ ${clone.innerHTML}
                 if (chip) this._umapToggleGroup(chip.dataset.umapGroup);
             });
         }
-        if (this._umapPickedGroups.size) this._umapApplyPickedGroups();
         this._umapRenderGroupTable();
         const note = document.getElementById('clbUmapClusterNote');
         if (note) {
@@ -66545,6 +66544,11 @@ ${clone.innerHTML}
             return text;
         };
 
+        // A group keeps one color in every panel: its rank by size over all
+        // the plotted cell lines, not within the panel being drawn.
+        const allCount = {};
+        categories.forEach(c => { allCount[c] = (allCount[c] || 0) + 1; });
+        const colorRank = new Map(Object.keys(allCount).sort((p, q) => allCount[q] - allCount[p]).map((c, i) => [c, i]));
         const buildCategoryTraces = (indices, showLegend) => {
             const catGroups = {};
             indices.forEach(i => {
@@ -66566,7 +66570,7 @@ ${clone.innerHTML}
                     text: idx.map(i => makeHoverText(i)), customdata: idx.map(i => cellLines[i]),
                     mode: 'markers', type: 'scattergl', name: `${cat} (${idx.length})`,
                     legendrank: ordered ? 1000 - ci : undefined,
-                    marker: oc ? { size: markerSize, color: oc, opacity: 0.9, line: { width: 0.5, color: '#6b7280' } } : CorrelationExplorer.categoryMarker(ci, markerSize, 0.85),
+                    marker: oc ? { size: markerSize, color: oc, opacity: 0.9, line: { width: 0.5, color: '#6b7280' } } : CorrelationExplorer.categoryMarker(colorRank.get(cat) ?? ci, markerSize, 0.85),
                     hoverinfo: 'text', showlegend: showLegend
                 };
             });
@@ -66594,35 +66598,47 @@ ${clone.innerHTML}
                 if (mutStatus[i]) mutIdx.push(i); else wtIdx.push(i);
             }
 
-            // Shared axis range
-            const xPad = (Math.max(...x) - Math.min(...x)) * 0.05;
-            const yPad = (Math.max(...y) - Math.min(...y)) * 0.05;
-            const axRange = {
-                xMin: Math.min(...x) - xPad, xMax: Math.max(...x) + xPad,
-                yMin: Math.min(...y) - yPad, yMax: Math.max(...y) + yPad
-            };
+            // One square range for all three panels and both axes, so the
+            // panels are the same size and a distance reads the same in each.
+            const xMid = (Math.max(...x) + Math.min(...x)) / 2, yMid = (Math.max(...y) + Math.min(...y)) / 2;
+            const half = Math.max(Math.max(...x) - Math.min(...x), Math.max(...y) - Math.min(...y)) / 2 * 1.08 || 1;
+            const axRange = { xMin: xMid - half, xMax: xMid + half, yMin: yMid - half, yMax: yMid + half };
 
-            plotDiv.innerHTML = '<div style="display:flex; gap:4px; flex-wrap:wrap;"><div id="umapAll" style="flex:1; min-width:280px;"></div><div id="umapWT" style="flex:1; min-width:280px;"></div><div id="umapMut" style="flex:1; min-width:280px;"></div></div>';
+            // Three equal panels and one shared key beside them: a key inside
+            // the first panel squeezed that panel alone.
+            const phoneSplit = window.innerWidth <= 640;
+            // As large as lets the three panels, the key and the loadings share one row.
+            const roomW = (document.getElementById('clbUmapPlotWrap')?.clientWidth || 1300) - 24 - 215 - 150 - 40;
+            const side = phoneSplit ? Math.max(220, window.innerWidth - 110) : Math.max(220, Math.min(320, Math.floor(roomW / 3) - 60));
+            plotDiv.style.height = ''; plotDiv.style.minHeight = '';
+            const mL = 52, mR = 8, mT = 34, mB = 46;
+            const keyTraces = buildCategoryTraces(allIdx, false);
+            const key = keyTraces.map(t => `<div style="display:flex; align-items:center; gap:7px; white-space:nowrap;"><span style="width:10px; height:10px; border-radius:50%; background:${this.esc(String(t.marker?.color || '#9ca3af'))}; border:1px solid rgba(0,0,0,0.25); flex:none;"></span>${this.esc(t.name)}</div>`).join('');
+            plotDiv.innerHTML = `<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-start;">`
+                + `<div id="umapAll" style="flex:none;"></div><div id="umapWT" style="flex:none;"></div><div id="umapMut" style="flex:none;"></div>`
+                + `<div style="font-size:12px; color:#374151; line-height:1.9; padding-top:${mT}px;">${key}</div></div>`;
 
+            const gName = this.esc(splitGene);
             const panels = [
-                { id: 'umapAll', title: `All (n=${allIdx.length})`, indices: allIdx, showLegend: true },
-                { id: 'umapWT', title: `WT (n=${wtIdx.length})`, indices: wtIdx, showLegend: false },
-                { id: 'umapMut', title: `Mutated (n=${mutIdx.length})`, indices: mutIdx, showLegend: false }
+                { id: 'umapAll', title: `All (n=${allIdx.length})`, indices: allIdx },
+                { id: 'umapWT', title: `<i>${gName}</i> wild type (n=${wtIdx.length})`, indices: wtIdx },
+                { id: 'umapMut', title: `<i>${gName}</i> mutated (n=${mutIdx.length})`, indices: mutIdx }
             ];
 
-            panels.forEach(panel => {
-                const traces = buildCategoryTraces(panel.indices, panel.showLegend);
+            panels.forEach((panel, pi) => {
+                const traces = buildCategoryTraces(panel.indices, false);
                 const layout = {
                     ...baseLayout,
-                    title: { text: panel.title, font: { size: 12 } },
-                    margin: { t: 35, r: 5, b: 35, l: 40 },
-                    height: 380,
-                    xaxis: { ...baseLayout.xaxis, range: [axRange.xMin, axRange.xMax] },
-                    yaxis: { ...baseLayout.yaxis, range: [axRange.yMin, axRange.yMax] },
-                    legend: panel.showLegend ? { font: { size: 10 }, itemsizing: 'constant', tracegroupgap: 1, y: 0.5, yanchor: 'middle' } : { visible: false }
+                    title: { text: `<b>${panel.title}</b>`, font: { size: 14 }, x: (mL + side / 2) / (side + mL + mR), xanchor: 'center', y: 0.975, yanchor: 'top' },
+                    margin: { t: mT, r: mR, b: mB, l: mL, autoexpand: false },
+                    width: side + mL + mR, height: side + mT + mB,
+                    showlegend: false,
+                    xaxis: { ...baseLayout.xaxis, title: { text: axLabels[0], font: { size: 13 }, standoff: 8 }, range: [axRange.xMin, axRange.xMax] },
+                    // The vertical axis is named once; the panels share it.
+                    yaxis: { ...baseLayout.yaxis, scaleanchor: undefined, scaleratio: undefined, title: pi === 0 ? { text: axLabels[1], font: { size: 13 }, standoff: 4 } : undefined, range: [axRange.yMin, axRange.yMax] }
                 };
                 const div = document.getElementById(panel.id);
-                Plotly.newPlot(div, traces, layout, { responsive: true, displayModeBar: false, displaylogo: false });
+                Plotly.newPlot(div, traces, layout, { responsive: false, displayModeBar: false, displaylogo: false });
                 div.on('plotly_selected', (eventData) => {
                     this._umapLassoTookOver();
                     this._clbUmapSelectedPoints = new Set();
@@ -66745,6 +66761,8 @@ ${clone.innerHTML}
             this._umapAxisClicks(plotDiv);
             plotDiv.on('plotly_relayout', (data) => { this._captureUmapLabelMoves(data); this._handleUmapGateShapeRelayout(data); });
         }
+        // A group picked under the plot stays picked on the new drawing.
+        if (this._umapPickedGroups?.size) this._umapApplyPickedGroups();
     }
 
     // Dragging on the plot does nothing until Lasso select is switched on
