@@ -40768,8 +40768,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // Marked only when the cell line stands apart from its own type; a
         // trait its whole subtype shares is stated plainly, without color.
         const sTx = !txr?.like ? ''
-            : txr.s === 'other' ? `<span style="color:#92400e;">Its gene expression is closest to <b>${this.esc(txr.likeWords)}</b>, unlike most cell lines of its type.</span>`
+            : txr.s === 'other' ? `<span style="color:#92400e;">Its gene expression ${txr.scattered ? 'resembles <b>no single group</b> of cell lines' : `is closest to <b>${this.esc(txr.likeWords)}</b>`}, unlike most cell lines of its type.</span>`
             : txr.s === 'sub' && txr.why === 'kind' ? ''
+            : txr.s === 'sub' && txr.scattered ? ''
             : txr.s === 'sub' && txr.why === 'common' ? `<span style="color:#6b7280;">Gene expression closest to ${this.esc(txr.likeWords)}, as for several cell lines of its type.</span>`
             : txr.s === 'sub' ? `<span style="color:#6b7280;">Gene expression closest to ${this.esc(txr.likeWords)}.</span>` : '';
         const bodyText = [sTx, s2, s2b, s3, s4].filter(Boolean).join(' ');
@@ -49888,9 +49889,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 : '';
             // Gene expression closer to another tissue than the annotated one.
             const txr = this.txIdentity?.byCellLine?.[cl]?.s === 'other' ? this._txIdentityOf(cl) : null;
-            const txNote = txr?.like ? `Gene expression closest to ${txr.likeWords}, unlike most cell lines of its type` : '';
+            const txNote = txr?.like ? `${txr.likeNote}, unlike most cell lines of its type` : '';
             const txStr = txNote
-                ? `<span style="color:#b45309; cursor:help; font-weight:700;" title="${this.esc(txNote)}: its five most similar cell lines by whole transcriptome are all from other tissues, while ${txr?.peers ? `${txr.peers - (txr.peersApart || 0)} of the ${txr.peers} other cell lines of its subtype` : 'most cell lines of its subtype'} do look like their tissue. Worth checking; not proof of a wrong label.">&#8776;</span>`
+                ? `<span style="color:#b45309; cursor:help; font-weight:700;" title="${this.esc(txNote)}: its five most similar cell lines by whole transcriptome are all from other tissues, while ${txr?.peers ? `${txr.peers - (txr.peersApart || 0)} of the ${txr.peers} other cell lines of its subtype` : 'most cell lines of its subtype'} do look like their tissue. Worth checking; not proof of a wrong label.${this.problematicLines?.byCellLine?.[cl]?.category ? ` Cellosaurus lists it as ${this.esc(String(this.problematicLines.byCellLine[cl].category).toLowerCase())}.` : ''}">&#8776;</span>`
                 : '';
             const org = this._originMark(cl);
             const titleParts = [name, lin, sub, sx.title, org.title, vLbl ? vLbl + '-transformed' : '', prob ? prob.category : '', txNote].filter(Boolean).join(' · ');
@@ -56825,6 +56826,11 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         for (const [nid] of rec.nn) { const t = this.getCellLineLineage(nid) || 'Unknown'; tally.set(t, (tally.get(t) || 0) + 1); }
         const out = { ...rec, tis, own: tally.get(tis) || 0, tally: [...tally.entries()].sort((a, b) => b[1] - a[1]) };
         out.likeWords = this._txLikeWords(out);
+        // Five neighbors from four or five different places point nowhere:
+        // the cell line resembles no group, which is worth saying as such.
+        out.scattered = !/\(/.test(out.likeWords) && (out.tally[0]?.[1] || 0) <= 2 && out.own === 0;
+        out.likeNote = out.scattered ? 'Gene expression resembles no single group of cell lines' : `Gene expression closest to ${out.likeWords}`;
+        out.likeHead = out.scattered ? 'resembling no single group of cell lines' : `closest to ${out.likeWords}`;
         return out;
     }
 
@@ -56869,7 +56875,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             const s = surf(id);
             const prob = this.problematicLines?.byCellLine?.[id];
             return [this._ctwClLink(id), this.esc(r.tis),
-                r.s === 'other' ? `<b style="color:#92400e;">Stands apart, closest to ${this.esc(r.like)}</b>` : r.s === 'sub' ? `Closest to ${this.esc(r.like)}<div class="gb-m">${r.why === 'kind' ? 'same kind of cancer, other organ' : r.why === 'common' ? 'common for its subtype' : 'subtype too small to judge'}</div>` : `Partly like ${this.esc(r.like)}`,
+                r.s === 'other' ? `<b style="color:#92400e;">Stands apart, ${this.esc(r.likeHead)}</b>` : r.s === 'sub' ? `${r.scattered ? 'No single group' : `Closest to ${this.esc(r.likeWords)}`}<div class="gb-m">${r.why === 'kind' ? 'same kind of cancer, other organ' : r.why === 'common' ? 'common for its subtype' : 'subtype too small to judge'}</div>` : `Partly like ${this.esc(r.like)}`,
                 r.nn.map(([nid]) => this._ctwClLink(nid)).join(', ') + `<div class="gb-m">${tallyTxt(r)}</div>`,
                 s === null ? '<span class="gb-m">n/a</span>' : s ? 'Matches its tissue' : '<b>Also closest to another</b>',
                 prob ? `<span title="${this.esc(prob.summary || prob.note || '')}">${this.esc(prob.category)}</span>` : '<span class="gb-m">none</span>'];
@@ -57024,12 +57030,12 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         if (r.s === 'unchecked') v = `<span style="color:#6b7280;">Not checked: too few cell lines of ${tis} with mRNA data.</span>`;
         else if (r.s === 'match') v = `<b style="color:#4c782e;">Looks like ${tis}:</b> ${r.own} of its five most similar cell lines ${r.own === 1 ? 'is' : 'are'} ${tis}`;
         else if (r.s === 'mixed') v = `<b style="color:#a16207;">Partly like ${this.esc(r.like)}:</b> only ${r.own} of its five most similar cell lines is ${tis}`;
-        else if (r.s === 'sub') v = `Closest to ${this.esc(r.likeWords)}: none of its five most similar cell lines is ${tis}. ${r.why === 'kind'
+        else if (r.s === 'sub') v = `${r.scattered ? 'Resembles no single group of cell lines' : `Closest to ${this.esc(r.likeWords)}`}: none of its five most similar cell lines is ${tis}. ${r.why === 'kind'
             ? 'They are the same kind of cancer in another organ, so this fits the cell line\u2019s own diagnosis'
             : r.why === 'common'
             ? `That is common for its subtype (${r.peersApart} of the ${r.peers} other cell lines are the same), so it says little about this cell line`
             : `Its subtype has only ${r.peers} other cell line${r.peers === 1 ? '' : 's'} here, too few to say what is typical for it`}`;
-        else v = `<b style="color:#92400e;">Stands apart from its type, closest to ${this.esc(r.likeWords)}:</b> none of its five most similar cell lines is ${tis}, while ${r.peers != null ? `${r.peers - r.peersApart} of the ${r.peers} other cell lines of its subtype` : 'most cell lines of its subtype'} do look like ${tis}`;
+        else v = `<b style="color:#92400e;">Stands apart from its type, ${this.esc(r.likeHead)}:</b> none of its five most similar cell lines is ${tis}, while ${r.peers != null ? `${r.peers - r.peersApart} of the ${r.peers} other cell lines of its subtype` : 'most cell lines of its subtype'} do look like ${tis}`;
         if (brief || r.s === 'unchecked') return `${v}${r.s === 'unchecked' ? '' : '.'} ${link}`;
         return `${v} <span style="color:#6b7280;">(${tissues}: ${names})</span>. ${link}<div style="font-size:10px; color:#9ca3af; margin-top:2px;">${r.s === 'other' ? 'Worth checking against the cell line\u2019s history; it can also be real biology, and is not proof of a wrong label. ' : ''}From mRNA of the 5,000 most variable genes; cell lines from the same patient are left out. Across the cohort, ${Math.round(100 * (this.txIdentity.cohortOwnTissueRate || 0))}% of cell lines look like their own tissue.</div>`;
     }
@@ -57162,7 +57168,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             ${row('Broad disease', pd && `${this.esc(pd)} ${ctwLink({ tissue: lin, subtype: pd })}`)}
             ${row('Specific subtype', sub && `${this.esc(sub)} ${get('oncotreeSubtype') ? ctwLink({ tissue: lin, subtype: pd, disease: sub }) : ''}`)}
             ${this._txIdentityOf(cellLineId) ? row('By whole transcriptome', this._txIdentityWikiHtml(cellLineId, true)) : ''}
-            ${this._txIdentityOf(cellLineId)?.s === 'other' ? `<div style="margin:6px 0 4px; padding:8px 10px; background:#fffbeb; border-left:3px solid #d97706; font-size:11px; color:#78350f;"><b>By gene expression this cell line stands apart from its own type and is closest to ${this.esc(this._txIdentityOf(cellLineId).likeWords)}.</b> None of its five most similar cell lines by whole transcriptome is ${this.esc(lin)}, while most other cell lines of its subtype do look like ${this.esc(lin)}. That is worth checking: it may be real biology, or the cell line may be misclassified, mixed up or have changed in culture. Results grouped by tissue may place it wrongly. STR profiling settles identity (see STR authentication below).</div>` : ''}
+            ${this._txIdentityOf(cellLineId)?.s === 'other' ? `<div style="margin:6px 0 4px; padding:8px 10px; background:#fffbeb; border-left:3px solid #d97706; font-size:11px; color:#78350f;"><b>By gene expression this cell line stands apart from its own type${this._txIdentityOf(cellLineId).scattered ? ' and resembles no single group of cell lines' : ` and is closest to ${this.esc(this._txIdentityOf(cellLineId).likeWords)}`}.</b> None of its five most similar cell lines by whole transcriptome is ${this.esc(lin)}, while most other cell lines of its subtype do look like ${this.esc(lin)}. That is worth checking: it may be real biology, or the cell line may be misclassified, mixed up or have changed in culture. Results grouped by tissue may place it wrongly. STR profiling settles identity (see STR authentication below).${this.problematicLines?.byCellLine?.[cellLineId]?.category ? ` Cellosaurus lists this cell line as <b>${this.esc(String(this.problematicLines.byCellLine[cellLineId].category).toLowerCase())}</b>.` : ''}</div>` : ''}
             ${row('Oncotree code', codeHtml)}
             ${row('DepMap type', dmtype)}
             ${row('Molecular features', psf)}`;
