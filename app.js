@@ -40769,6 +40769,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // trait its whole subtype shares is stated plainly, without color.
         const sTx = !txr?.like ? ''
             : txr.s === 'other' ? `<span style="color:#92400e;">Its gene expression is closest to <b>${this.esc(txr.likeWords)}</b>, unlike most cell lines of its type.</span>`
+            : txr.s === 'sub' && txr.why === 'kind' ? ''
             : txr.s === 'sub' && txr.why === 'common' ? `<span style="color:#6b7280;">Gene expression closest to ${this.esc(txr.likeWords)}, as for several cell lines of its type.</span>`
             : txr.s === 'sub' ? `<span style="color:#6b7280;">Gene expression closest to ${this.esc(txr.likeWords)}.</span>` : '';
         const bodyText = [sTx, s2, s2b, s3, s4].filter(Boolean).join(' ');
@@ -56868,7 +56869,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             const s = surf(id);
             const prob = this.problematicLines?.byCellLine?.[id];
             return [this._ctwClLink(id), this.esc(r.tis),
-                r.s === 'other' ? `<b style="color:#92400e;">Stands apart, closest to ${this.esc(r.like)}</b>` : r.s === 'sub' ? `Closest to ${this.esc(r.like)}<div class="gb-m">${r.why === 'common' ? 'common for its subtype' : 'subtype too small to judge'}</div>` : `Partly like ${this.esc(r.like)}`,
+                r.s === 'other' ? `<b style="color:#92400e;">Stands apart, closest to ${this.esc(r.like)}</b>` : r.s === 'sub' ? `Closest to ${this.esc(r.like)}<div class="gb-m">${r.why === 'kind' ? 'same kind of cancer, other organ' : r.why === 'common' ? 'common for its subtype' : 'subtype too small to judge'}</div>` : `Partly like ${this.esc(r.like)}`,
                 r.nn.map(([nid]) => this._ctwClLink(nid)).join(', ') + `<div class="gb-m">${tallyTxt(r)}</div>`,
                 s === null ? '<span class="gb-m">n/a</span>' : s ? 'Matches its tissue' : '<b>Also closest to another</b>',
                 prob ? `<span title="${this.esc(prob.summary || prob.note || '')}">${this.esc(prob.category)}</span>` : '<span class="gb-m">none</span>'];
@@ -57023,7 +57024,9 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         if (r.s === 'unchecked') v = `<span style="color:#6b7280;">Not checked: too few cell lines of ${tis} with mRNA data.</span>`;
         else if (r.s === 'match') v = `<b style="color:#4c782e;">Looks like ${tis}:</b> ${r.own} of its five most similar cell lines ${r.own === 1 ? 'is' : 'are'} ${tis}`;
         else if (r.s === 'mixed') v = `<b style="color:#a16207;">Partly like ${this.esc(r.like)}:</b> only ${r.own} of its five most similar cell lines is ${tis}`;
-        else if (r.s === 'sub') v = `Closest to ${this.esc(r.likeWords)}: none of its five most similar cell lines is ${tis}. ${r.why === 'common'
+        else if (r.s === 'sub') v = `Closest to ${this.esc(r.likeWords)}: none of its five most similar cell lines is ${tis}. ${r.why === 'kind'
+            ? 'They are the same kind of cancer in another organ, so this fits the cell line\u2019s own diagnosis'
+            : r.why === 'common'
             ? `That is common for its subtype (${r.peersApart} of the ${r.peers} other cell lines are the same), so it says little about this cell line`
             : `Its subtype has only ${r.peers} other cell line${r.peers === 1 ? '' : 's'} here, too few to say what is typical for it`}`;
         else v = `<b style="color:#92400e;">Stands apart from its type, closest to ${this.esc(r.likeWords)}:</b> none of its five most similar cell lines is ${tis}, while ${r.peers != null ? `${r.peers - r.peersApart} of the ${r.peers} other cell lines of its subtype` : 'most cell lines of its subtype'} do look like ${tis}`;
