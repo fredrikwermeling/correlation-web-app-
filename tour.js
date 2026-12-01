@@ -106,9 +106,8 @@
         await wait(800);
         setVal('clbUmapMethod', 'pca'); setVal('clbUmapDataType', 'expr');
         setVal('clbUmapColorBy', 'usage');
-        const before = a._clbUmapData;
-        document.getElementById('clbUmapRunBtn')?.click();
-        await until(() => a._clbUmapData && a._clbUmapData !== before, 120);
+        // The plot draws itself when the popout opens.
+        await until(() => a._clbUmapData && !a._umapRunning, 120);
         await wait(500);
         a._clearUmapLabels?.();
         a._labelUmapMostUsed?.(6);
@@ -394,7 +393,7 @@
         </div>
         <div class="tour-two tour-two-tight ${pca ? 'tour-two-pca' : 'tour-two-one'}">
             ${shot('volcano_mel', 'Volcano plot comparing the 50 BRAF-mutant melanoma cell lines with every other cell line', 'compare', { cap: `Volcano plot of the 50 selected cell lines against the other 1,158: each dot is a gene, by difference in gene effect and significance. ${gi('BRAF')}, ${gi('SOX10')} and ${gi('MAPK1')} are their dependencies.`, btn: 'Open this volcano plot' })}
-            ${pca ? shot('pca_usage', 'PCA of the 50 BRAF-mutated melanoma cell lines on mRNA, colored by how often each is used in papers', 'pca', { cap: `PCA of the same 50 cell lines on mRNA, colored by how often each cell line appears in papers, the most used named. They all sit on the left, where the melanocyte genes (${gi('MLANA')}, ${gi('TYR')}, ${gi('DCT')}) are lowest: most of these cell lines are rarely studied.`, btn: 'Open this PCA' }) : ''}
+            ${pca ? shot('pca_usage', 'PCA of the 50 BRAF-mutated melanoma cell lines on mRNA, colored by how often each is used in papers', 'pca', { cap: `PCA of the same 50 cell lines on mRNA, colored by how often each cell line appears in papers, the most used named. They all sit on the right, where the melanocyte genes (${gi('MLANA')}, ${gi('TYR')}, ${gi('DCT')}) are lowest: most of these cell lines are rarely studied.`, btn: 'Open this PCA' }) : ''}
         </div>
         ${heatmap ? `<div class="tour-wide-shot">
             ${shot('heatmap_tp53', 'Heatmap of the TP53 pathway members across the 50 BRAF-mutated melanoma cell lines, with a TP53 mutation row', 'heatmap', { cap: `Heatmap: each column is one of the same 50 cell lines, each row a gene of the ${gi('TP53')} pathway. Cell lines with wild-type ${gi('TP53')} depend on ${gi('MDM2')} and ${gi('USP7')}; the ${gi('TP53')}-mutated ones, on the right, do not.`, btn: 'Open this heatmap' })}

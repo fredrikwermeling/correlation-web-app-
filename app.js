@@ -65158,6 +65158,13 @@ ${clone.innerHTML}
                 if (diff < 1e-10) break;
             }
 
+            // The sign of a component is arbitrary and the start is random.
+            // Point its largest entry up, so the same data always draws the
+            // same way round.
+            let big = 0;
+            for (let i = 1; i < n; i++) if (Math.abs(v[i]) > Math.abs(v[big])) big = i;
+            if (v[big] < 0) for (let i = 0; i < n; i++) v[i] = -v[i];
+
             const eigenvalue = (() => {
                 const Av = new Float64Array(n);
                 for (let i = 0; i < n; i++) {
