@@ -423,6 +423,11 @@
         /* A label and its controls: one unit, laid out by the row on desktop. */
         .umap-grp { display: contents; }
         .umap-tab-item { white-space: nowrap; }
+        .clb-help ul { margin-left: 0 !important; padding-left: 18px; }
+        .clb-help li { margin-bottom: 3px; }
+        .clb-help-d { border-top: 1px solid #e5e7eb; padding: 7px 0; }
+        .clb-help-d > summary { cursor: pointer; font-weight: 600; color: #4c782e; }
+        .clb-help-d[open] > summary { margin-bottom: 6px; }
         .umap-chips { display:flex; flex-wrap:wrap; gap:5px; max-width:1100px; }
         .umap-chip { display:inline-flex; align-items:center; gap:5px; font-size:11px; line-height:1; padding:4px 9px; border:1px solid #d1d5db; border-radius:999px; background:#fff; color:#374151; cursor:pointer; font-family:inherit; }
         .umap-chip:hover { border-color:#5d9239; }
@@ -5548,88 +5553,91 @@
             <button id="clbInfoCloseBtn" style="background:none; border:none; font-size:24px; cursor:pointer; line-height:1;">&times;</button>
           </div>
         </div>
-        <div style="font-size:12px; line-height:1.55; color:#374151;">
-          <p style="margin-top:0;"><strong>Filters</strong>: stack with AND. Click Reset to clear.</p>
+        <div class="clb-help" style="font-size:12px; line-height:1.55; color:#374151;">
+          <p style="margin-top:0;"><strong>In short</strong>: narrow the list with the filters, click a cell line to read about it, and use the Analyze row to compare groups of cell lines.</p>
+
+          <p style="margin-top:14px;"><strong>1. Filter</strong></p>
           <ul style="margin:4px 0 10px 20px;">
-            <li><b>Tissue / Subtype</b>: DepMap OncotreeLineage and primary disease subtype.</li>
-            <li><b>Sex</b>: annotation and expression are two independent axes (see below).</li>
-            <li><b>Hotspot filter</b>: only show cell lines mutated in this gene at a hotspot position. The dropdown lists genes with live n= mutated counts (matching the Fusion / CN filter style).</li>
-            <li><b>Fusion filter</b>: the dropdown lists <b>clinically relevant fusion pairs</b> first (★ BCR-ABL1, ★ EWSR1-FLI1, &hellip;) followed by the gene-based long tail. Selecting a pair filters to the curated set; selecting a gene returns any line with any fusion involving that gene.</li>
-            <li><b>CN amp/del filter</b>: the dropdown lists curated focal amplifications (▲) and tumor-suppressor deletions (▼) with live n=; selecting one filters to lines carrying that focal copy-number event.</li>
-            <li><b>Disease</b>: searchable, and scoped by whatever else is filtered, so choosing Skin leaves only the skin diseases. Abbreviations work: type CLL, AML, GBM, PDAC.</li>
-            <li><b>Alteration grids</b> (&#9638; beside each alteration box): a grid of the cell lines currently shown, one for hotspot mutations, one for curated driver fusions, one for copy number. Click a gene in the grid to require it altered or wild-type.</li>
-            <li><b>Quick filters</b>: curated cell-line collections to include or exclude, among them the two provenance sets below.</li>
-            <li><b>Interferon score</b> (<i>Sort: Interferon score</i>, and the interferon-high / interferon-low quick filters): the average of 34 interferon-stimulated genes, each expressed as how far the line sits from the panel average for that gene. 0 is typical, above +0.5 is called interferon-high here and below &minus;0.5 interferon-low. It measures the cell's own interferon signalling, which shapes how visible a line is to the immune system, and is the readout for viral mimicry. A cell line has no immune infiltrate, so it says nothing about the interferon environment of a tumor. Lines with no expression data are unscored and sort to the end. The score also appears on each cell line's own card.</li>
-            <li><b>Retroelement signal</b> (<i>Sort: Retroelement signal</i>, and the retroelement-high quick filter): RNA output of 750 full-length LINE-1, HERV-K and SVA elements outside genes, in counts per million, measured from the public CCLE sequencing files. The panel median is about 40 CPM; the top tenth, about 80 CPM and up, counts as retroelement-high. Lines with a higher signal depend measurably more on ADAR1, beyond what the interferon score predicts. 669 of 1,208 lines have public data; the rest are unscored and sort to the end. The score also appears on each cell line's card and wiki.</li>
+            <li>Each filter you set narrows the list further: a cell line has to pass all of them. The filters in use are shown under <b>Active filters</b>, where <b>Reset</b> clears them.</li>
+            <li><b>Search</b>: type part of a name and pick from the suggestions.</li>
+            <li><b>Tissue, subtype, disease</b>: three levels of the same choice, from broad to exact. Each menu only offers what the others leave, and shows how many cell lines it would give (n=).</li>
+            <li><b>Sex</b>: as recorded for the patient, or as read from gene expression.</li>
+            <li><b>Hotspot gene, Fusion, Amp / deletion, Functional loss</b>: keep the cell lines that carry that alteration. Start typing a gene and pick from the list.</li>
+            <li><b>Grid button</b> (&#9638;) beside each of those boxes: shows the alterations across the cell lines in the list, one column per cell line. Click the green box next to a gene to keep the cell lines that carry it, the red box to leave them out. Several genes can be combined.</li>
+            <li><b>Literature use / cell bank</b>: how often a cell line appears in papers, and which cell banks sell it.</li>
+            <li><b>Quick filters</b>: ready-made groups to keep or leave out, for example cell lines with a known identity problem.</li>
           </ul>
 
-          <p style="margin-top:14px;"><strong>&#9888; Warning marks</strong>: a triangle beside a cell line's name means <a href="https://www.cellosaurus.org/" target="_blank" style="color:#0066cc;" rel="noopener noreferrer">Cellosaurus</a> records a problem with it. 56 of the 1,208 lines are flagged. Hover the mark for the full explanation, or open the line to see it with a link to the source.</p>
-          <p style="margin-top:14px;"><strong>P / M / R origin marks</strong>: a letter beside a cell line's name says where the sample was taken: <b style="color:#9ca3af;">P</b> the primary tumor, <b style="color:#7c3aed;">M</b> a metastasis, <b style="color:#b45309;">R</b> a recurrent tumor. Cell lines with no record carry no letter. From the DepMap Model table; the list can also be sorted by it.</p>
-          <p style="margin-top:14px;"><strong style="color:#92400e;">&#8776; Expression mark</strong>: this cell line stands apart from its own type: its five most similar cell lines by whole transcriptome are all from other tissues, although the other cell lines of its subtype do look like their tissue. Worth checking, not proof of a wrong label. A whole subtype that resembles another tissue, as cutaneous squamous cell lines resemble head and neck ones, gets no mark. Hover the mark to see which tissue.</p>
-          <p style="margin-top:14px;"><strong>&#129440; Virus marks</strong>: a virus beside a cell line's name means <a href="https://www.cellosaurus.org/" target="_blank" style="color:#0066cc;" rel="noopener noreferrer">Cellosaurus</a> records which virus the line was transformed by. 53 of the 1,208 lines carry one, most often EBV, HPV16/18 or HBV. It matters because viral oncoproteins override host pathways: an HPV-transformed line behaves as p53- and RB-deficient whatever its <em>TP53</em> and <em>RB1</em> sequence says, and an EBV-immortalised lymphoblastoid line is not a tumor line at all. <b>A line without the mark simply has no such record</b>, which is not the same as being free of the virus. The matching quick filters are named &ldquo;Confirmed &hellip;-transformed&rdquo; for that reason.</p>
-
+          <p style="margin-top:14px;"><strong>The list</strong></p>
           <ul style="margin:4px 0 10px 20px;">
-            <li><b>Identity disputed</b> (36 lines): the line is contaminated, misidentified, or a derivative of another line, so a result attributed to it may belong to something else. MKN28 is a MKN74 derivative; KP-1N is a PANC-1 derivative.</li>
-            <li><b>Cancer type disputed</b> (4 lines): the line is itself, but its recorded disease or tissue is genuinely unresolved, so any tissue-grouped analysis may place it incorrectly.</li>
-            <li><b>Earlier classification corrected</b> (16 lines): the type shown here is already the corrected one, so this is background rather than a warning and carries no marker in the list. SK-N-MC was called a neuroblastoma for years and is an Ewing-family tumor; KE-97 was filed as gastric and is a B-lymphoblastoid line.</li>
-            <li>Both sets are available as quick filters, to exclude or to inspect. Nothing is hidden: a flagged line can still be a good experimental model, it just cannot be evidence about the tumor type on its label. Calls that Cellosaurus states as possible rather than settled say so.</li>
+            <li><b>Click a name</b> for a short summary to the right, with a button to the cell line's Wiki. Shift-click opens the Wiki directly.</li>
+            <li><b>Sort</b>: by name, by the expression or the gene effect of a gene you type, by drug response, by number of papers, and more. The arrow reverses the order.</li>
+            <li><b>Marks before a name</b>: <span style="color:#2563eb; font-weight:700;">&#9794;</span> / <span style="color:#db2777; font-weight:700;">&#9792;</span> sex; <b style="color:#9ca3af;">P</b> primary tumor, <b style="color:#7c3aed;">M</b> metastasis, <b style="color:#b45309;">R</b> recurrence; <b>&#9888;</b> a problem recorded by Cellosaurus; <b style="color:#92400e;">&#8776;</b> gene expression unlike the cell line's own type; &#129440; transformed by a virus. Hover any mark to read what it says.</li>
           </ul>
-          <p style="margin-top:14px;"><strong>Selecting cell lines</strong>: tick lines (or <b>Select Visible</b>) to build a set for Inspect / Export. <b>Show only my N</b> collapses the list to just your ticked lines and carries the count; it is grayed out until something is ticked, and turns off on Deselect All / Reset. The list fills <b>column by column</b> (down the first column in sort order, then the next).</p>
 
-          <p style="margin-top:10px;"><strong>Inspect selected vs rest</strong>: compares your selection with the cell lines it is measured against, <b>CRISPR gene effect on the left, mRNA expression on the right</b>. Both columns rank by the size of the difference in either direction, so genes higher and lower in your selection appear together. Each gene carries a Welch's t-test adjusted across all genes tested (Benjamini-Hochberg), shown as <b>q</b> and filterable. The comparison group is yours to choose: <b>all other cell lines</b>, only those <b>sharing a lineage</b> with your selection (taking tissue of origin out of the comparison), a <b>group picked from the tissue table</b>, or a <b>pasted list</b> of names. The two measures cover different cell lines, so each states its own group sizes. Either ranked gene list can be opened in the heatmap (top 10 to 100, or any number), carried over with the inspected cell lines.</p>
-          <p style="margin-top:10px;"><strong>Send to another view</strong>: carries the listed cell lines, or just the ticked ones, into the correlation scatter, the gene effect charts or the heatmap, either marking them there or narrowing the view to them, and can set them as the cohort for the mutation and gene set analyses. Each target row explains itself in the popout.</p>
-          <p style="margin-top:10px;"><strong>Detail card</strong>: clicking a line opens a card that now leads with a plain-language <b>executive summary</b> (cancer type, patient origin, and standout molecular features), the same overview shown when you hover a cell-line dot on any plot.</p>
-          <p style="margin-top:14px;"><strong>Hotspot variants</strong>: when DepMap's inferred-subtype pipeline calls a specific codon (KRAS p.G12D, BRAF p.V600E, EGFR p.L858R, JAK2 p.V617F, EGFR exon-19 del), the variant is appended in green next to the gene name in the Hotspot Mutations list. Generic group calls like KRAS p.G12 (any G12 not specifically D or C) are also shown when no specific call is available. Source: <code>OmicsInferredMolecularSubtypes.csv</code>.</p>
-
-          <p><strong>Functional loss</strong>: integrated tumor-suppressor inactivation calls (RB1, TP53, PTEN, NF1, CDKN2A, VHL, MTAP, APC) shown as red-bordered chips in the detail panel. A gene is "lost" if any of: WGS-based relative CN &lt; 0.3, likely-LoF mutation with AF &gt; 0.5, or expression &lt; 0.1 log-TPM. This catches <em>deletion-driven</em> losses that the damaging-mutation matrix alone misses: e.g. CDKN2A homozygous deletion in 445 lines (~37% of the panel), most of which look mutation-clean. Source: <code>OmicsInferredMolecularSubtypes.csv</code>.</p>
-
-          <p><strong>MSI badge</strong>: small red <span style="background:#dc2626; color:#fff; font-size:9px; font-weight:600; padding:0 4px; border-radius:6px;">MSI</span> chip next to the cell-line ID when MSIsensor2 score &ge; 20 (DepMap's threshold for microsatellite instability).</p>
-
-          <p><strong>Genome signatures</strong> (small row near the top of the detail panel): <em>Ploidy</em> (PureCN avg chromosome dosage), <em>WGD</em> (whole-genome doubling, shown in red when positive, ~58% of the panel), <em>Aneuploidy</em> (Ben-David 2021 score, 0&ndash;39), <em>CIN</em> (chromosomal instability). These shape interpretation when comparing gene effect across cell lines: WGD-positive lines are systematically different. Source: <code>OmicsGlobalSignatures.csv</code>.</p>
-
-          <p>Each new section in the detail panel has an inline <span style="color:#9ca3af; font-size:10px; cursor:help; border:1px solid #d1d5db; border-radius:50%; padding:0 5px;">?</span> with a hover tooltip recapping the key explanation, so you don't need to come back to this modal to remember what a tier or column means.</p>
-
-          <p style="margin-top:14px;"><strong>Clinically relevant fusions</strong>: shown as green/amber/red chips in the cell line detail panel.</p>
+          <p style="margin-top:14px;"><strong>2. Analyze</strong></p>
           <ul style="margin:4px 0 10px 20px;">
-            <li>Curated list of ~50 well-validated driver fusions (BCR-ABL1, EWSR1-FLI1, EML4-ALK, PML-RARA, TMPRSS2-ERG, &hellip;) sourced from COSMIC fusion gene census.</li>
-            <li>Each call is validated per cell line on three orthogonal signals: <b>lineage match</b>, <b>partner expression</b> z-score vs lineage-matched negatives, and <b>partner dependency</b> (CRISPR gene effect) z-score. Only the signals the curator marked as informative for that fusion are scored: e.g. BCR-ABL1 doesn't elevate ABL1 mRNA, so expression isn't checked and the call rests on the strong ABL1 dependency.</li>
-            <li><span style="color:#5d9239; font-weight:600;">high</span>: both informative signals support the call (or one strong + the other directionally supportive).</li>
-            <li><span style="color:#ca8a04; font-weight:600;">med</span>: partial orthogonal support, or curated + lineage match without orthogonal validation.</li>
-            <li><span style="color:#dc2626; font-weight:600;">low</span>: neither signal supports and lineage doesn't match the canonical disease (suspect, often artifact).</li>
-            <li><span style="color:#b45309; font-weight:600;">&#9888; atypical</span>: the cell line's tissue isn't the canonical context for this fusion (e.g. EML4-ALK in a Bowel line). Lineage is a <em>modifier</em>, not a gate: when orthogonal evidence is strong the call is kept and flagged, not hidden (could be a misclassified line or a genuine rare event worth investigating).</li>
-            <li>Source: Arriba-annotated fusion calls from <code>OmicsFusionFilteredSupplementary.csv</code>, filtered to confidence=high with read-through transcripts dropped.</li>
+            <li><b>Tick cell lines</b>, or press <b>Select Visible</b>, to choose which ones an analysis uses. With nothing ticked, the analyses use the whole filtered list.</li>
+            <li><b>Inspect selected vs rest</b>: which genes differ between your cell lines and the others, for gene effect (the result of knocking a gene out with CRISPR) and for expression. You choose what "the others" are in the popout.</li>
+            <li><b>Compare two groups</b>: the same comparison between two groups you define.</li>
+            <li><b>PCA / UMAP</b>: a map of the cell lines where similar ones sit together, with clusters, literature use and a table of what stands out in each group.</li>
+            <li><b>Send to another view</b>: carries your cell lines into the other tools of the app.</li>
           </ul>
-          <p style="margin-top:14px;"><strong>Fusion calls, and what &ldquo;not fused&rdquo; means</strong>: a fusion is called from RNA-seq, so a cell line that was never sequenced is <em>unknown</em>, not fusion-negative. Those lines are held out of both groups rather than counted as wild-type, and the count is reported wherever a fusion comparison is made. Where the answer is published it is filled in from Cellosaurus instead: for EWSR1-FLI1 in Ewing sarcoma that returns nine cell lines, taking the fused group from 13 to 22.</p>
-          <p style="margin-top:8px;">Published calls also add recurrent driver fusions the caller did not report, among them EML4-ALK in NCI-H3122, TPM3-NTRK1 in KM12 and KMT2A-AFF1 in RS4;11. Private one-off fusions and ordinary immunoglobulin rearrangements are deliberately left out. Note that a line without the fusion you filtered on may carry a different one of the same gene: every EWSR1-FLI1-negative Ewing line carries EWSR1-ERG or EWSR1-FEV.</p>
 
-          <p><strong>Sex</strong>: two independent axes:</p>
+          <p style="margin-top:14px; color:#6b7280;">The sections below explain how things are measured. Open the ones you need.</p>
+
+          <details class="clb-help-d"><summary>The marks beside a name, in detail</summary>
+          <p><strong>&#9888; Warning marks</strong>: a triangle means <a href="https://www.cellosaurus.org/" target="_blank" style="color:#0066cc;" rel="noopener noreferrer">Cellosaurus</a> records a problem with the cell line. 56 of the 1,208 cell lines are flagged. Hover the mark for the explanation, or open the cell line to see it with a link to the source.</p>
           <ul style="margin:4px 0 10px 20px;">
-            <li><b>Sex (annotation)</b>: from DepMap's Model table (patient-reported). Values: Male, Female, Unknown.</li>
-            <li><b>Sex (expression)</b>: computed from Y-chromosome markers (RPS4Y1, DDX3Y, EIF1AY, KDM5D, UTY, USP9Y) and XIST expression. Rules: Y-mean &gt; 1.0 log-TPM &rarr; male; XIST &gt; 1.0 with Y low &rarr; female; otherwise unknown. Validated on DepMap-labeled cells: ~3% false-positive on males, ~0.14% on females.</li>
+            <li><b>Identity disputed</b> (36 cell lines): contaminated, misidentified, or a derivative of another cell line, so a result attributed to it may belong to something else. MKN28 is a MKN74 derivative; KP-1N is a PANC-1 derivative.</li>
+            <li><b>Cancer type disputed</b> (4 cell lines): the cell line is itself, but its recorded disease or tissue is unresolved, so an analysis grouped by tissue may place it wrongly.</li>
+            <li><b>Earlier classification corrected</b> (16 cell lines): the type shown here is already the corrected one, so this is background and carries no mark. SK-N-MC was called a neuroblastoma for years and is an Ewing-family tumor.</li>
+            <li>These groups are also quick filters. A flagged cell line can still be a good experimental model; it just cannot be evidence about the tumor type on its label.</li>
           </ul>
-          <p><b>When expression is &ldquo;Unknown&rdquo;:</b></p>
+          <p><strong>P / M / R</strong>: where the sample was taken, from the DepMap Model table. Cell lines with no record carry no letter.</p>
+          <p><strong style="color:#92400e;">&#8776; Expression mark</strong>: this cell line stands apart from its own type: its five most similar cell lines by gene expression are all from other tissues, it is clearly more similar to them than to its own subtype, and the other cell lines of its subtype do look like their tissue. Worth checking, not proof of a wrong label. A subtype that as a whole resembles another tissue, as cutaneous squamous cell lines resemble head and neck ones, gets no mark.</p>
+          <p><strong>&#129440; Virus marks</strong>: Cellosaurus records which virus the cell line was transformed by. 53 of the 1,208 cell lines carry one, most often EBV, HPV16/18 or HBV. It matters because viral proteins override the cell's own pathways: an HPV-transformed cell line behaves as p53- and RB-deficient whatever its <em>TP53</em> and <em>RB1</em> sequence says. <b>A cell line without the mark has no such record</b>, which is not the same as being free of the virus.</p>
+          <p><strong>Sex symbols</strong>: upright symbols are from the patient record, italic ones are read from gene expression when the record is missing, and a gray ? means unknown either way.</p>
+          </details>
+
+          <details class="clb-help-d"><summary>Sex: record and gene expression</summary>
           <ul style="margin:4px 0 10px 20px;">
-            <li>Annotation Male &rarr; <i>&ldquo;Unknown (likely Y-chromosome loss)&rdquo;</i>: Y loss is common in cancer, esp. older male patients and advanced tumors.</li>
-            <li>Annotation Female &rarr; <i>&ldquo;Unknown (likely XIST silencing)&rdquo;</i>: XIST silencing is documented in breast and other cancers.</li>
+            <li><b>Sex (annotation)</b>: from DepMap's Model table, as reported for the patient. Male, Female or Unknown.</li>
+            <li><b>Sex (expression)</b>: from Y-chromosome genes (RPS4Y1, DDX3Y, EIF1AY, KDM5D, UTY, USP9Y) and XIST. Y genes clearly expressed means male; XIST expressed with the Y genes low means female; otherwise unknown.</li>
+            <li>A male cell line with no Y expression has most likely lost the Y chromosome, which is common in cancer. A female cell line without XIST has most likely silenced it.</li>
           </ul>
-          <p><strong>Sex symbols in the list</strong></p>
+          </details>
+
+          <details class="clb-help-d"><summary>Sorting</summary>
           <ul style="margin:4px 0 10px 20px;">
-            <li><span style="color:#2563eb; font-weight:700;">&#9794;</span> blue, upright: Male by annotation.</li>
-            <li><span style="color:#db2777; font-weight:700;">&#9792;</span> pink, upright: Female by annotation.</li>
-            <li><span style="color:#2563eb; font-weight:700; font-style:italic;">&#9794;</span> blue, italic: Male by expression only (annotation unknown).</li>
-            <li><span style="color:#db2777; font-weight:700; font-style:italic;">&#9792;</span> pink, italic: Female by expression only (annotation unknown).</li>
-            <li><span style="color:#9ca3af; font-weight:700;">?</span> gray: Unknown in both axes.</li>
+            <li><b>GE for gene(s)</b>: type one or more genes; cell lines are ordered by CRISPR gene effect, most dependent first. Several genes are averaged.</li>
+            <li><b>Expression of gene(s)</b>: ordered by mRNA level, log&#8322;(TPM+1), highest first. Several genes are averaged.</li>
+            <li><b>Drug response (PRISM AUC)</b>: type a compound; most sensitive first, so a lower value means more killing.</li>
+            <li><b>Literature use</b>: number of papers that name the cell line.</li>
+            <li><b>Interferon score, Retroelement signal, Y-linked and XIST expression, Culture medium, Primary or metastasis</b>: the values shown on each cell line's card. Cell lines without a value come last.</li>
+            <li>Several genes can be separated by commas or spaces.</li>
           </ul>
-          <p><strong>Sort options</strong>, six in all. The arrow beside the picker reverses the order; for a gene or compound sort it waits until you have entered one.</p>
-          <ul style="margin:4px 0 10px 20px;">
-            <li><b>Name</b>: alphabetical.</li>
-            <li><b>GE for gene(s)</b>: type one or more genes; lines are ordered by CRISPR gene effect (Chronos), most essential first. Several genes are averaged, which ranks lines by combined essentiality.</li>
-            <li><b>Expression of gene(s)</b>: type one or more genes; lines are ordered by log&#8322;(TPM+1), highest first. Several genes are averaged, so a panel like <code>ASCL1, NEUROD1, CHGA, SYP</code> finds the strongest combined signature.</li>
-            <li><b>Drug response (PRISM AUC)</b>: type a compound; the picker lists PRISM Repurposing compounds ranked by how many of the visible lines they kill. Ordered by area under the curve, most sensitive first, so a lower AUC means more killing.</li>
-            <li><b>Interferon score</b> and <b>Retroelement signal</b>: the two scores described above, highest first; the retroelement sort adds a picker for which measurement to use (total signal, LINE-1, HERV-K, SVA, or active elements). Unscored lines sort to the end.</li>
-          </ul>
-          <p style="color:#6b7280;"><b>Gene-sort input:</b> comma, semicolon, newline or whitespace can separate multiple symbols.</p>
-          <p style="color:#6b7280; margin-bottom:0;"><b>Data sources:</b> DepMap 26Q1 for every measurement. Cell-line identity warnings and the published fusion calls come from <a href="https://www.cellosaurus.org/" target="_blank" style="color:#0066cc;" rel="noopener noreferrer">Cellosaurus</a>; the curated fusion and subtype panels draw on COSMIC, OncoKB, WHO and NCCN. All filters and sorts use the data currently loaded in the browser; changing tissue / subtype filters narrows the visible set that subsequent sorts operate on.</p>
+          </details>
+
+          <details class="clb-help-d"><summary>Interferon score and retroelement signal</summary>
+          <p><strong>Interferon score</strong>: the average of 34 interferon-stimulated genes, each expressed as how far the cell line sits from the average of all cell lines for that gene. 0 is typical, above +0.5 is called interferon-high and below &minus;0.5 interferon-low. It measures the cell's own interferon signaling. A cell line has no immune cells around it, so it says nothing about the interferon environment of a tumor.</p>
+          <p><strong>Retroelement signal</strong>: RNA from 750 full-length LINE-1, HERV-K and SVA elements outside genes, in counts per million, measured from the public CCLE sequencing files. The median is about 40; the top tenth, about 80 and up, counts as retroelement-high. Cell lines with a higher signal depend more on ADAR1. 669 of the 1,208 cell lines have public data.</p>
+          </details>
+
+          <details class="clb-help-d"><summary>Mutations, functional loss and genome features on the card</summary>
+          <p><strong>Hotspot variants</strong>: when DepMap calls a specific change (KRAS p.G12D, BRAF p.V600E, EGFR p.L858R), it is shown in green next to the gene name.</p>
+          <p><strong>Functional loss</strong>: tumor suppressors called inactive (RB1, TP53, PTEN, NF1, CDKN2A, VHL, MTAP, APC), by deletion, by a damaging mutation or by missing expression. This catches losses by deletion that a mutation list alone misses, such as CDKN2A in about 37% of the cell lines.</p>
+          <p><strong>MSI</strong>: a red MSI chip marks microsatellite instability (MSIsensor2 score of 20 or more).</p>
+          <p><strong>Genome signatures</strong>: ploidy, whole-genome doubling (about 58% of the cell lines), aneuploidy and chromosomal instability. They matter when comparing gene effect between cell lines.</p>
+          </details>
+
+          <details class="clb-help-d"><summary>Fusions</summary>
+          <p>The fusion box lists <b>clinically relevant fusions</b> first (&#9733; BCR-ABL1, &#9733; EWSR1-FLI1 and about 50 more from the COSMIC fusion census), then single genes. Picking a pair keeps the cell lines with that fusion; picking a gene keeps any cell line with a fusion involving it.</p>
+          <p>On a cell line's card each fusion carries a confidence: <span style="color:#5d9239; font-weight:600;">high</span>, <span style="color:#ca8a04; font-weight:600;">med</span> or <span style="color:#dc2626; font-weight:600;">low</span>, from whether the cancer type fits, whether the partner gene is expressed as expected, and whether the cell line depends on it. <span style="color:#b45309; font-weight:600;">&#9888; atypical</span> means the fusion sits in an unusual cancer type.</p>
+          <p><strong>What "not fused" means</strong>: fusions are called from RNA sequencing, so a cell line that was never sequenced is unknown, not fusion-negative. Such cell lines are left out of both sides of a comparison, and the count is reported. Published calls from Cellosaurus fill in known cases.</p>
+          </details>
+
+          <p style="color:#6b7280; margin:12px 0 0;"><b>Data sources:</b> DepMap 26Q1 for the measurements. Identity warnings, virus records, cell banks and published fusion calls from <a href="https://www.cellosaurus.org/" target="_blank" style="color:#0066cc;" rel="noopener noreferrer">Cellosaurus</a>; paper counts from Europe PMC; the curated fusion and subtype lists draw on COSMIC, OncoKB, WHO and NCCN.</p>
         </div>
       </div>
     </div>
@@ -6338,7 +6346,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_77"></script>
+    <script src="app.js?v=v92_78"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
