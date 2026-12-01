@@ -66114,11 +66114,16 @@ ${clone.innerHTML}
         };
         const kMax = Math.max(2, Math.min(12, Math.floor(n / 3)));
         if (k) { const kk = Math.min(k, kMax); return { labels: Array.from(run(kk)), k: kk }; }
-        let best = null;
-        for (let kk = 2; kk <= Math.min(10, kMax); kk++) {
-            const lab = run(kk), s = silhouette(lab, kk);
-            if (!best || s > best.s) best = { lab, s, k: kk };
-        }
+        const tried = [];
+        for (let kk = 2; kk <= Math.min(10, kMax); kk++) { const lab = run(kk); tried.push({ lab, s: silhouette(lab, kk), k: kk }); }
+        let bi = 0;
+        tried.forEach((t, i) => { if (t.s > tried[bi].s) bi = i; });
+        // Silhouette leans toward few, large clusters. When one more cluster
+        // separates almost as well, take the finer split, which is usually
+        // the one the eye sees.
+        const top = tried[bi].s;
+        if (bi + 1 < tried.length && tried[bi + 1].s >= top - 0.02) bi++;
+        const best = tried[bi];
         return { labels: Array.from(best.lab), k: best.k, auto: true };
     }
 
@@ -66171,7 +66176,7 @@ ${clone.innerHTML}
         if (note) {
             const c = this._umapClusterCache;
             note.textContent = colorBy === 'cluster' && c
-                ? `How the clusters are made: k-means on the two axes shown, so cell lines that sit together in this plot share a cluster. ${c.auto ? `${c.found} clusters is the number that separated best (highest mean silhouette, 2 to 10 tried)` : `The number, ${c.found}, was set by hand`}. Clusters describe this picture: they change with the axes, the data and the cell lines included. Select one and press Compare with the rest to see what sets it apart.`
+                ? `How the clusters are made: k-means on the two axes shown, so cell lines that sit together in this plot share a cluster. ${c.auto ? `${c.found} clusters separated best (mean silhouette, 2 to 10 tried; when one more cluster is nearly as good, the finer split is used). If you see more or fewer, set the number in the menu beside Color by` : `The number, ${c.found}, was set by hand`}. Clusters describe this picture: they change with the axes, the data and the cell lines included. Select one and press Compare with the rest to see what sets it apart.`
                 : '';
         }
     }
@@ -74193,7 +74198,7 @@ ${clone.innerHTML}
                 ? `   A principal component is a direction through the data along which the cell lines spread out most; the first explains the most, the second the next most, and so on.${explained ? `\n   Variance explained by the first components: ${explained.slice(0, 5).map((e, i) => `PC${i + 1} ${(e * 100).toFixed(1)} percent`).join(', ')}.` : ''}\n   Distances on a PCA plot are meaningful in the plotted directions, and the components can be read back to the genes that drive them (the loadings option shows this).\n   The loadings figure draws the four genes with the largest weight on each plotted axis, as arrows whose ends are each gene's weights on the two axes. A component that many genes share gives each of them a small weight, so the arrows along the first component can be shorter than those along the second even though the first explains more; Top Genes lists the weights per component.`
                 : '   UMAP is a non-linear method: it preserves which cell lines are near each other, and it does NOT preserve distances between clusters. How far apart two groups sit on a UMAP plot is not a measure of how different they are, and the size of a cluster is not a measure of anything. Re-running UMAP will move the picture even on the same data.'),
             'MARKS ON THE PLOT\n'
-            + `   Points are colored by ${({ subtissue: 'subtype', usage: 'literature use (papers in Europe PMC)', access: 'cell bank availability (Cellosaurus)', cluster: `cluster (k-means on the two plotted axes, ${this._umapClusterCache?.found || ''} clusters${this._umapClusterCache?.auto ? ', the number with the best mean silhouette' : ', number set by hand'}; clusters describe this picture and change with the axes shown)` })[v('clbUmapColorBy')] || 'tissue'}${v('clbUmapColorGene') ? `, or by ${v('clbUmapColorGene')} ${v('clbUmapColorGeneType') === 'expr' ? 'expression' : 'gene effect'} where that is set` : ''}.\n`
+            + `   Points are colored by ${({ subtissue: 'subtype', usage: 'literature use (papers in Europe PMC)', access: 'cell bank availability (Cellosaurus)', cluster: `cluster (k-means on the two plotted axes, ${this._umapClusterCache?.found || ''} clusters${this._umapClusterCache?.auto ? ', the number with the best mean silhouette, or one more when that is nearly as good' : ', number set by hand'}; clusters describe this picture and change with the axes shown)` })[v('clbUmapColorBy')] || 'tissue'}${v('clbUmapColorGene') ? `, or by ${v('clbUmapColorGene')} ${v('clbUmapColorGeneType') === 'expr' ? 'expression' : 'gene effect'} where that is set` : ''}.\n`
             + (lasso ? `   ${this._mNum(lasso)} point${lasso === 1 ? ' is' : 's are'} lasso-selected. A lasso is a selection made by hand; it does not change the projection.\n` : '   No lasso selection is active.\n')
             + ((gA || gB) ? `   Gate A holds ${this._mNum(gA)} cell lines and gate B holds ${this._mNum(gB)}. Gates are rectangles placed by hand, not thresholds.\n` : '   No gates were placed on the plot.\n'),
             ...(this._umapRank?.rows?.length ? [`GENE-CLASS RANKING (Rank gene classes)\n   For each curated class, PC1's share of the total variance was computed on ${this._umapRank.dataWord} for ${this._mNum(this._umapRank.nCL)} cell lines (${this._umapRank.cohort}), using the class's most variable genes (up to 1,000 per layer) exactly as a run on that class would, and compared with ${this._umapRank.nRandom} random gene sets of the same size drawn from all genes in the data (seeded, so the table is reproducible). The ratio is the class's PC1 share over the random median; raw PC1 shares favor small sets, the ratio does not.\n   Top classes: ${this._umapRank.rows.slice(0, 5).map(r => `${r.label} ${(r.pc1 * 100).toFixed(1)} percent vs ${(r.med * 100).toFixed(1)} random (ratio ${r.ratio.toFixed(2)})`).join('; ')}.\n   A class above random shares more structure than chance among these cell lines; it does not make that class the right one to look at.`] : []),
