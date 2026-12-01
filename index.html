@@ -5646,7 +5646,7 @@
             <button id="clbCloseBtn" class="modal-close" title="Close the Cell Line Browser">&times;</button>
           </div>
         </div>
-        <!-- Toolbar: three numbered steps, in the order they are used. -->
+        <!-- Toolbar: two numbered steps, in the order they are used. -->
         <div class="clb-toolbar">
 
           <!-- Step 1, which cell lines are listed. -->
@@ -5733,23 +5733,18 @@
             </div>
           </div>
 
-          <!-- Step 2, the working set. -->
+
+          <!-- Step 2, what to do with the list or with a ticked selection.
+               The selection buttons sit with the analyses that use them. -->
           <div class="clb-row clb-row-actions">
-            <span class="clb-row-label clb-step-label">2. Select</span>
+            <span class="clb-row-label clb-step-label">2. Analyze</span>
             <div class="clb-row-items">
+              <span id="clbSelectionCount" class="clb-selection-count">0 selected</span>
               <button id="clbSelectVisible" class="btn btn-outline btn-sm" title="Select every cell line currently passing the filters">Select Visible</button>
               <button id="clbDeselectAll" class="btn btn-outline btn-sm" title="Clear the current selection">Deselect All</button>
               <button id="clbShowSelectedOnly" class="btn btn-outline btn-sm" disabled title="Tick some cell lines first, or use Select Visible.">Show only selected</button>
               <button id="clbCopyNamesBtn" class="btn btn-outline btn-sm mobile-hide" title="Copy the names of the selected cell lines (one per line) to the clipboard, ready to paste into Custom cell lines">Copy Names</button>
-              <span id="clbSelectionCount" class="clb-selection-count">0 selected</span>
-            </div>
-          </div>
-
-          <!-- Step 3, what to do with the selection or the list. On a phone
-               this row is what a selection is FOR. -->
-          <div class="clb-row clb-row-actions">
-            <span class="clb-row-label clb-step-label">3. Analyze</span>
-            <div class="clb-row-items">
+              <span class="clb-sep"></span>
               <button id="clbInspectGEBtn" class="btn btn-outline btn-sm" style="color:#5d9239; border-color:#6ba544;" title="Compare the selected cell lines against every other cell line, gene by gene. Fast (~seconds).">Inspect selected vs rest</button>
               <button id="clbCompareGroupsBtn" class="btn btn-outline btn-sm" style="color:#5d9239; border-color:#6ba544;" aria-expanded="false" title="Compare two groups of cell lines against each other, gene by gene, instead of one group against the rest">Compare two groups &#9662;</button>
               <span class="clb-sep"></span>
@@ -6334,7 +6329,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_56"></script>
+    <script src="app.js?v=v92_57"></script>
     <script src="tour.js?v=v92_28"></script>
 </body>
 </html>
