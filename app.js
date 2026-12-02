@@ -1965,9 +1965,8 @@ class CorrelationExplorer {
             try { this.cnArtefact = await cnArtefactRes.json(); }
             catch (e) { this.cnArtefact = null; }
         }
-        // Lines derived from another line in the panel, by a drug or by a
-        // knockdown. The pair is the whole point of those lines, and nothing
-        // said which was which.
+        // Lines listed as derived from another line in the panel (drug adapted
+        // or knockdown), paired with that parent.
         if (derivativeRes && derivativeRes.ok) {
             try { this.derivativeLines = await derivativeRes.json(); }
             catch (e) { this.derivativeLines = null; }
@@ -35861,7 +35860,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
               adds: 'Curated flags for lines whose identity is disputed, or which are filed under the wrong disease.' },
             { key: 'derivativePairs', canonical: 'matched-pairs',
               words: ['matched-pairs', 'matched pairs', 'pairs', 'derivatives'],
-              adds: 'Cell lines that are another line in the panel after a drug or a gene knockdown, paired with that parental line. The cleanest before-and-after the panel offers.' }
+              adds: 'Cell lines listed as derived from another cell line in the panel (drug adapted or knockdown), paired with that parental line.' }
         ];
     }
 
@@ -39457,9 +39456,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                     });
                 if (pairs.length) {
                     const usable = pairs.filter(pr => pr.dataInThisFile === 'both sides').length;
-                    exportData.dataStructure.matchedPairs = 'Cell lines derived from another line in this panel, with that parental line. relationship distinguishes a drug-resistant line from a gene knockdown.';
+                    exportData.dataStructure.matchedPairs = 'Cell lines listed as derived from another line in this panel, with that parental line. relationship distinguishes a line named as drug adapted from one named as a gene knockdown; neither is verified by the data in this file.';
                     exportData.matchedPairs = {
-                        _readMe: 'Cell lines derived from another line in this panel, paired with that parental line. `relationship` says which kind: "drug-resistant" means the line was grown in the compounds in `agents` until it survived them; "gene-knockdown" means the genes in `genesTargeted` were knocked down in it, which is NOT a drug exposure. `change` states it in words. Treat a pair as one line in two states: a difference between them is what that change did, and a property they share is the background they both came from. A pair read as two independent cell lines is the most misleading comparison the panel offers. A pair is listed whenever EITHER side falls in this file\'s cohort, so check `dataInThisFile` on each row before using it: only the rows saying "both sides" can actually be compared here, and a line named in any other row has no gene-effect or expression values in this file at all. Where DepMap screened them, these derived lines carry CRISPR and expression data, but they were NOT put through the drug screen, so do not expect before-and-after sensitivity for a pair even when drugResponse is present. The relationship is read off the DepMap name, not from a curated field.',
+                        _readMe: 'Cell lines listed as derived from another line in this panel, paired with that parental line. `relationship` says which kind of label the line carries: "drug-resistant" means it is named as adapted to the compounds in `agents`; "gene-knockdown" means it is named as a knockdown of the genes in `genesTargeted`, which is NOT a drug exposure. `change` states it in words. These labels are read off the DepMap name, not from a curated field, and are NOT verified by the data in this file: the derived lines were not put through the drug screen, so resistance cannot be confirmed here even when drugResponse is present, and a knockdown is not necessarily visible in the expression values. A pair shares its origin, so do not read the two as independent cell lines. It is also not a controlled before-and-after: the two differ in many genes, so a difference between them is not necessarily an effect of the named change. A pair is listed whenever EITHER side falls in this file\'s cohort, so check `dataInThisFile` on each row before using it: only the rows saying "both sides" can actually be compared here, and a line named in any other row has no gene-effect or expression values in this file at all.',
                         nPairsComparableHere: usable,
                         nPairsWithOnlyOneSideHere: pairs.length - usable,
                         pairs
@@ -43763,12 +43762,12 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             drug_selected_pairs: {
                 label: 'Derived line with its parent',
                 category: 'Matched pairs',
-                description: '<b>Inclusion:</b> both members of every matched pair in the panel. Eight pairs are a parental line beside a version of it grown in a drug until it survived it (A-375 with A-375_DAB_R, and so on); one is a parental line beside a version with a gene knocked down in it (A549 with A549_CRAF_KD, a RAF1 knockdown, not a drug exposure). <b>Why it matters:</b> these are the same line twice, not two lines. Anything they differ in is what that change did; anything they share is the background they both came from, which is what makes them the cleanest comparison the panel offers. <b>Read the other way round,</b> a pair not recognized as a pair is the most misleading thing in the panel: a striking difference between two cell lines that are the same cell line. The relationship is read off the DepMap name, not from a curated field.',
+                description: '<b>Inclusion:</b> both members of every pair in the panel where one cell line is listed as derived from the other. Eight are listed as adapted to a drug (A-375 with A-375_DAB_R, and so on); one is listed as a knockdown (A549 with A549_CRAF_KD). <b>Why it matters:</b> the two share an origin, so they should not be read as two independent cell lines. <b>Keep in mind</b> that the label is read off the DepMap name and is not verified here, and that a pair is not a controlled before-and-after: a difference between the two is not necessarily an effect of the named change.',
             },
             drug_selected_derivative: {
                 label: 'Derived lines only (no parents)',
                 category: 'Matched pairs',
-                description: '<b>Inclusion:</b> only the derived member of each pair, without the parental line beside it. <b>Use it</b> to ask what these lines have in common; use the paired collection to ask what the change did to each one.',
+                description: '<b>Inclusion:</b> only the derived member of each pair, without the parental line beside it. <b>Use it</b> to ask what these lines have in common; use the paired collection to see each one beside its parent.',
             },
             problematic_identity: {
                 label: 'Identity disputed (contaminated / misidentified)',
@@ -45012,13 +45011,14 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const nm = (id) => esc(this.getCellLineName(id) || id);
             if (d.role === 'derivative') {
                 const p = d.pairs[0];
-                bits.push(`<p style="margin:0 0 8px;"><b>Derived from ${nm(p.parent)}</b>, which ${esc(p.change)}. `
-                    + `Treat the two as one line in two states: a difference between them is what that change did, `
-                    + `and something they share is the background they started from, not a finding about it.</p>`);
+                bits.push(`<p style="margin:0 0 8px;"><b>Derived from ${nm(p.parent)}</b>: ${esc(p.changeShort || '')}. `
+                    + `The two share an origin but are not a controlled before-and-after, `
+                    + `so a difference between them is not necessarily an effect of that change.</p>`);
             } else {
                 bits.push(`<p style="margin:0 0 8px;"><b>Lines derived from this one are in the panel:</b> `
                     + d.pairs.map(p => `<b>${nm(p.derivative)}</b> (${esc(p.changeShort || '')})`).join(', ')
-                    + `. They started as these cells, so anything that differs is what that change did.</p>`);
+                    + `. They share this origin but are not a controlled before-and-after, `
+                    + `so a difference is not necessarily an effect of that change.</p>`);
             }
         }
 
@@ -45073,25 +45073,17 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         if (!d) return '';
         const nm = (id) => this.esc(this.getCellLineName(id) || id);
         const link = (id) => `<a href="#" data-hover-cl="${id}" data-hover-why="Click to open its Wiki" onclick="event.preventDefault();app.openCellLineWiki('${id}')" style="color:#2563eb;">${nm(id)}</a>`;
-        // A line grown in a drug and a line with a gene knocked down are not
-        // the same experiment, and calling both "treated" got A549_CRAF_KD
-        // described as a drug exposure when it is a RAF1 knockdown.
-        const kdOnly = d.pairs.every(p => p.relationship === 'gene-knockdown');
+        // The label (drug adapted, knockdown) is read off the DepMap name and
+        // is not verified by the data, so it is stated as "listed as".
+        const cap = (t) => t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
         let head, body;
         if (d.role === 'derivative') {
             const p = d.pairs[0];
-            head = p.relationship === 'gene-knockdown' ? 'Knockdown line'
-                : p.relationship === 'drug-resistant' ? 'Made resistant' : 'Derived line';
-            body = p.relationship === 'gene-knockdown'
-                ? `${link(p.parent)} with ${this.esc(p.genesTargeted.join(' and '))} knocked down. `
-                  + `Compare the two to see what losing it did.`
-                : `Grown from ${link(p.parent)} in ${this.esc(p.agents.join(' and '))}`
-                  + (p.relationship === 'drug-resistant' ? ' until it survived it.' : '.')
-                  + ` Compare the two to see what the drug changed.`;
+            head = 'Derived line';
+            body = `${this.esc(cap(p.changeShort || 'Listed as derived'))}, from ${link(p.parent)}.`;
         } else {
-            head = kdOnly ? 'Has a knockdown version' : 'Has derived versions';
-            body = `${d.pairs.map(p => `${link(p.derivative)} (${this.esc(p.changeShort || '')})`).join(', ')}. `
-                + `Same starting cells, so a difference is what that change did.`;
+            head = 'Has derived versions';
+            body = `${d.pairs.map(p => `${link(p.derivative)} (${this.esc(p.changeShort || '')})`).join(', ')}.`;
         }
         return `<div style="margin:6px 0; padding:6px 9px; background:#eff6ff; border-left:3px solid #60a5fa; border-radius:3px; font-size:11px; color:#1e3a5f;">`
             + `<b>${head}.</b> ${body}</div>`;
@@ -45102,7 +45094,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         if (!d) return '';
         const nm = (id) => this.getCellLineName(id) || id;
         return d.role === 'derivative'
-            ? `${nm(d.pairs[0].parent)} that ${d.pairs[0].change}.`
+            ? `Derived from ${nm(d.pairs[0].parent)}, ${d.pairs[0].changeShort}.`
             : `Derived from this line: ${d.pairs.map(p => `${nm(p.derivative)} (${p.changeShort})`).join(', ')}.`;
     }
 
