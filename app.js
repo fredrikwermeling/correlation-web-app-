@@ -66821,6 +66821,8 @@ ${clone.innerHTML}
             const allIdx = cellLines.map((_, i) => i);
             const highlight = this._clbUmapHighlightGroup;
             let traces;
+            // The key gets a heading naming what the colors stand for.
+            let keyTitle = '';
             if (highlight && highlight.group) {
                 // Highlight mode: target group in green, everyone else gray.
                 const matchIdx = [], otherIdx = [];
@@ -66848,6 +66850,7 @@ ${clone.innerHTML}
                 ];
             } else {
                 traces = buildCategoryTraces(allIdx, true);
+                keyTitle = ({ usage: 'Literature use (papers)', tissue: 'Tissue', subtissue: 'Subtype', access: 'Cell bank', cluster: 'Clusters' })[colorBy] || '';
             }
             const dims = this._getUmapPlotDimensions();
             const method = this._clbUmapData?.method === 'pca' ? 'PCA' : 'UMAP';
@@ -66887,7 +66890,7 @@ ${clone.innerHTML}
                 // the axis.
                 margin: { t: 50, r: 210, b: 58, l: 60, autoexpand: false },
                 height: dims.height, width: dims.width,
-                legend: { font: { size: legendPx }, itemsizing: 'constant', tracegroupgap: legendPx >= 13 ? 4 : 1, x: 1.02, xanchor: 'left', y: 0.5, yanchor: 'middle' }
+                legend: { title: keyTitle ? { text: `<b>${keyTitle}</b>`, font: { size: legendPx } } : undefined, font: { size: legendPx }, itemsizing: 'constant', tracegroupgap: legendPx >= 13 ? 4 : 1, x: 1.02, xanchor: 'left', y: 0.5, yanchor: 'middle' }
             };
             if (dims.phone) {
                 // The group buttons under the plot carry the colors and counts.
