@@ -7320,6 +7320,7 @@ class CorrelationExplorer {
         // Analysis mode change
         document.querySelectorAll('input[name="analysisMode"]').forEach(radio => {
             radio.addEventListener('change', () => {
+                this._syncCutoffCompareBtn();
                 // Each mode keeps its own cohort filters; nothing set for one
                 // carries into the other.
                 const nextKey = this._modeFilterKey();
@@ -10531,6 +10532,19 @@ class CorrelationExplorer {
     // _NET_FULLPAGE it needs the larger sheet of the Full page.
     get _NET_READABLE() { return 300; }
     get _NET_FULLPAGE() { return 150; }
+
+    // Compare cutoffs only exists for gene set analysis, so the button is
+    // disabled (kept in place) in every other mode.
+    _syncCutoffCompareBtn() {
+        const btn = document.getElementById('cutoffTableBtn');
+        if (!btn) return;
+        const ok = document.querySelector('input[name="analysisMode"]:checked')?.value === 'analysis';
+        if (!btn.dataset.title) btn.dataset.title = btn.title;
+        btn.disabled = !ok;
+        btn.style.opacity = ok ? '' : '0.45';
+        btn.style.cursor = ok ? 'pointer' : 'not-allowed';
+        btn.title = ok ? btn.dataset.title : 'Compare cutoffs is available when you correlate genes within your set.';
+    }
 
     // The Compare cutoffs button: the same table, on request.
     openCutoffTable() {
@@ -14410,7 +14424,7 @@ class CorrelationExplorer {
                 shape: isGrowthRate ? 'diamond' : 'dot',
                 font: this._netFont(fontSize),
                 color: {
-                    background: isGrowthRate ? '#9333ea' : this._netNodeColor || (this.results.mode === 'design' ?
+                    background: isGrowthRate ? '#9333ea' : (this._netNodeColor && this._netNodeColor !== '#6ba544' ? this._netNodeColor : null) || (this.results.mode === 'design' ?
                         (isInput ? '#6ba544' : '#b2dd95') : '#6ba544'),
                     border: '#000000'
                 },
@@ -30054,6 +30068,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             if (meta.mode) {
                 const radio = document.querySelector(`input[name="analysisMode"][value="${CSS.escape(String(meta.mode))}"]`);
                 if (radio) radio.checked = true;
+                this._syncCutoffCompareBtn();
                 // Setting .checked fires no change event, so bring the Options
                 // buttons and box 1 in line with the restored mode by hand.
                 this._syncAnalysisModeButtons();
