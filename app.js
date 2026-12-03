@@ -8885,8 +8885,8 @@ class CorrelationExplorer {
         const inData = this._geneBoxHas() || ((g) => this.geneIndex.has(g));
         const offline = (up) => {
             if (inData(up)) return { rep: up, src: 'in the data' };
-            const m = this.synonymLookup?.[up];
-            if (m && inData((m.d || '').toUpperCase())) return { rep: m.d.toUpperCase(), src: m.r === 'l' ? 'synonym' : 'synonym, verify' };
+            const m = this._synonymEntry(up);
+            if (m && inData((m.d || '').toUpperCase())) return { rep: m.d.toUpperCase(), src: m.r === 'p' ? 'UniProt' : m.r === 'l' ? 'synonym' : 'synonym, verify' };
             const o = this.orthologs?.mouseToHuman?.[up];
             if (o && inData(o.toUpperCase())) return { rep: o.toUpperCase(), src: 'mouse ortholog' };
             const a = this.libraryGenes?.alias?.[up];
@@ -9031,7 +9031,7 @@ class CorrelationExplorer {
             ? ` <a href="#" id="synShowAgainLink" style="color:#9ca3af; font-size:10px;">(show suggestions again)</a>` : '';
 
         display.innerHTML = excelHtml + `<div class="status-box status-warning">
-            <strong>${found.length} found</strong>, <strong>${notFound.length} not found</strong>${qi('Genes not found in the DepMap reference data. Below, the app suggests what it can: known synonyms and mouse orthologs first, then the closest spellings.')}${showAgain}
+            <strong>${found.length} found</strong>, <strong>${notFound.length} not found</strong>${qi('Genes not found in the DepMap reference data. Below, the app suggests what it can: known synonyms, UniProt identifiers and mouse orthologs first, then the closest spellings.')}${showAgain}
             ${synHtml}${noDataBox}${remHtml}
         </div>`;
 
@@ -9132,13 +9132,23 @@ class CorrelationExplorer {
             || null;
     }
 
+    // The alias-table record of a typed name. The table also holds UniProt
+    // accessions and entry names (r: 'p'); an isoform accession (P04637-2)
+    // is read as its protein.
+    _synonymEntry(up) {
+        const t = this.synonymLookup;
+        if (!t) return null;
+        return t[up] || (/^[A-Z][A-Z0-9]{5,9}-\d+$/.test(up) ? t[up.replace(/-\d+$/, '')] : null) || null;
+    }
+
     // The name this data uses for a gene typed under another one: a synonym,
-    // a mouse symbol's human ortholog, or a Green Listed library alias.
+    // a UniProt identifier, a mouse symbol's human ortholog, or a Green
+    // Listed library alias.
     _knownAliasFor(gene) {
         const up = String(gene || '').trim().toUpperCase();
         const inData = (g) => !!g && (this.geneIndex?.has(g) || this.expressionGeneIndex?.has(g));
-        const m = this.synonymLookup?.[up];
-        if (m && inData((m.d || '').toUpperCase())) return { rep: m.d.toUpperCase(), src: 'synonym' };
+        const m = this._synonymEntry(up);
+        if (m && inData((m.d || '').toUpperCase())) return { rep: m.d.toUpperCase(), src: m.r === 'p' ? 'UniProt' : 'synonym' };
         const o = (this.orthologs?.mouseToHuman?.[up] || '').toUpperCase();
         if (inData(o)) return { rep: o, src: 'mouse ortholog' };
         const a = this.libraryGenes?.alias?.[up];
@@ -10863,7 +10873,7 @@ class CorrelationExplorer {
 
                 // Also find all synonyms that point TO this gene (reverse lookup)
                 Object.entries(this.synonymLookup).forEach(([alias, data]) => {
-                    if (data.d.toUpperCase() === upperGene) {
+                    if (data.r !== 'p' && data.d.toUpperCase() === upperGene) {
                         const risk = data.r === 'l' ? 'lowRisk' : 'midRisk';
                         if (!result[risk].includes(alias)) {
                             result[risk].push(alias);
@@ -52784,7 +52794,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             const m = new Map();
             for (const [k, v] of Object.entries(this.synonymLookup)) {
                 const d = (v && v.d || '').toUpperCase();
-                if (!d || k === d || /\s/.test(k) || k.length > 14) continue;
+                if (!d || k === d || v.r === 'p' || /\s/.test(k) || k.length > 14) continue;
                 (m.get(d) || m.set(d, []).get(d)).push(k);
             }
             this._gbSynMap = m;
@@ -55017,9 +55027,23 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         }
     }
 
+    // Protein names and UniProt identifiers per gene, loaded on first need.
+    _ensureProteins() {
+        this._proteinsPromise ||= fetch(this._dataUrl('web_data/proteins.json')).then(r => r.json()).catch(() => ({}))
+            .then(p => { this.proteins = p; });
+        return this._proteinsPromise;
+    }
+
+    _gbProteinText(gene) {
+        const p = this.proteins?.[gene];
+        if (!p) return '';
+        const [acc, entry, name] = p;
+        return `${this.esc(name)} <span class="gb-m">(UniProt <a href="https://www.uniprot.org/uniprotkb/${encodeURIComponent(acc)}/entry" target="_blank" rel="noopener" style="color:#3730a3;">${this.esc(acc)}</a>, ${this.esc(entry)})</span>`;
+    }
+
     async _gbFillAbout(s) {
         const gene = s.gene;
-        let [info] = await Promise.all([this.fetchGeneInfo(gene).catch(() => null), this.loadGeneLocations().catch(() => null), this._gbEnsureCytobands()]);
+        let [info] = await Promise.all([this.fetchGeneInfo(gene).catch(() => null), this.loadGeneLocations().catch(() => null), this._gbEnsureCytobands(), this._ensureProteins()]);
         // One retry: a busy moment at MyGene.info should not leave the card
         // saying the description is unavailable.
         if (!info) { await new Promise(r => setTimeout(r, 1500)); info = await this.fetchGeneInfo(gene).catch(() => null); }
@@ -55048,13 +55072,14 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             + (summary ? `<p style="margin:0 0 8px; font-size:12px; line-height:1.6;">${this._italicizeGenesInHtml(this.esc(summary))}</p>`
                 : `<p class="gb-m" style="margin:0 0 8px;">${info ? 'No description is available for this gene.' : mismatch ? 'No description was found under this exact symbol.' : 'The description could not be loaded (it needs an internet connection).'}</p>`)
             + (syn.length ? this._gbRow('Also known as', this.esc(syn.join(', '))) : '')
+            + this._gbRow('Protein', this._gbProteinText(gene))
             + (loc?.start != null ? this._gbRow('Position (GRCh38)', `chr${this.esc(String(loc.chr))}:${loc.start.toLocaleString()}-${loc.end.toLocaleString()} <span class="gb-m">(${((loc.end - loc.start) / 1000).toFixed(1)} kb)</span>`) : '')
             + (ids.length ? this._gbRow('Records', ids.join(' <span style="color:#9ca3af;">&middot;</span> ')) : '');
         const pic = loc ? this._gbIdeogramSvg(gene, loc) : '';
         const figure = pic ? `<div id="gbIdeogram" style="background:#fff; padding:4px;">${pic}</div>`
             + `<div class="gb-actions mobile-hide" style="margin-top:4px;"><button class="btn btn-outline btn-sm" data-gb-act="copy-ideogram" title="Copy the chromosome figure as an image, to paste into a slide or document">Copy figure</button></div>` : '';
         const body = pic ? `<div class="gb-grid"><div>${left}</div><div>${figure}</div></div>` : left;
-        card.outerHTML = this._gbSection('About the gene', body, 'Description: NCBI Gene / RefSeq summary via MyGene.info (fetched live). Location: Ensembl GRCh38. Bands: UCSC hg38 cytoBand (G-banding).', 'gbAboutCard');
+        card.outerHTML = this._gbSection('About the gene', body, 'Description: NCBI Gene / RefSeq summary via MyGene.info (fetched live). Protein: UniProtKB reviewed entry. Location: Ensembl GRCh38. Bands: UCSC hg38 cytoBand (G-banding).', 'gbAboutCard');
     }
 
     // Every gene's mean and SD across the lines, sorted, so one gene's level
