@@ -19372,6 +19372,8 @@ ${svgNoteLines.map((ln, i) => `<text x="${width / 2}" y="${(filterText ? svgBann
         document.getElementById('showGESDGroup').style.display = 'none';
         document.getElementById('colorGEOptions').style.display = 'none';
         document.getElementById('colorStatsOptions').style.display = 'none';
+        const nodeColorLegend = document.getElementById('legendNodeColor');
+        if (nodeColorLegend) nodeColorLegend.style.display = 'none';
         const statsLabelOpts = document.getElementById('statsLabelOptions');
         if (statsLabelOpts) statsLabelOpts.style.display = 'none';
         const statsLabelCb = document.getElementById('showStatsInLabel');
