@@ -3606,7 +3606,7 @@
                         <!-- Manual entry sub-panel -->
                         <div class="stats-sub-panel active" id="stats-manual">
                             <div class="form-group">
-                                <label class="form-label">Enter Gene, LFC, FDR (tab or comma separated):</label>
+                                <label class="form-label">Gene and one or two value columns (tab or comma separated). The first row names the columns:</label>
                                 <textarea id="manualStatsTextarea" class="form-control" style="min-height: 180px; font-family: 'Roboto Mono', monospace; font-size: 11px;">Gene	LFC	FDR
 </textarea>
                                 <!-- Doubles as the load confirmation. This used
@@ -3632,11 +3632,11 @@
                                     <select id="statsGeneCol" class="form-control"></select>
                                 </div>
                                 <div class="form-group">
-                                    <label class="form-label">LFC column (optional):</label>
+                                    <label class="form-label">Value 1 column, such as LFC (optional):</label>
                                     <select id="statsLfcCol" class="form-control"><option value="">None</option></select>
                                 </div>
                                 <div class="form-group">
-                                    <label class="form-label">FDR column (optional):</label>
+                                    <label class="form-label">Value 2 column, such as FDR (optional):</label>
                                     <select id="statsFdrCol" class="form-control"><option value="">None</option></select>
                                 </div>
                                 <button class="btn btn-outline btn-sm" id="loadStatsBtn">Load Stats</button>
@@ -3769,24 +3769,24 @@
                             </div>
                             <!-- Gene Statistics options (shown when stats loaded) -->
                             <div id="statsControls" style="display: none; border-top: 1px solid #ddd; padding-top: 6px; margin-top: 4px;">
-                                <label style="font-weight: 600; font-size: 11px; margin-bottom: 4px; display: block;" title="The LFC and FDR columns you pasted with the gene set, as opposed to the gene effect from DepMap above">From your With Stats table:</label>
+                                <label style="font-weight: 600; font-size: 11px; margin-bottom: 4px; display: block;" title="The value columns you pasted with the gene set, as opposed to the gene effect from DepMap above">From your With Stats table:</label>
                                 <div class="checkbox-group" style="margin-bottom: 4px;">
-                                    <label title="Write your LFC or FDR after each gene name"><input type="checkbox" id="showStatsInLabel"> Show LFC / FDR in label</label>
+                                    <label title="Write your value after each gene name"><input type="checkbox" id="showStatsInLabel"> <span id="statsLabelBothTxt">Show LFC / FDR in label</span></label>
                                 </div>
                                 <div id="statsLabelOptions" style="display: none; margin-left: 20px; margin-bottom: 4px;">
                                     <div class="radio-group-inline">
-                                        <label><input type="radio" name="statsLabelDisplay" value="lfc" checked> LFC</label>
-                                        <label><input type="radio" name="statsLabelDisplay" value="fdr"> FDR</label>
+                                        <label><input type="radio" name="statsLabelDisplay" value="lfc" checked> <span id="statsLabelLfcTxt">LFC</span></label>
+                                        <label><input type="radio" name="statsLabelDisplay" value="fdr"> <span id="statsLabelFdrTxt">FDR</span></label>
                                     </div>
                                 </div>
                                 <div class="checkbox-group" style="margin-bottom: 4px;">
-                                    <label title="Color the nodes by your LFC or FDR instead of by gene effect"><input type="checkbox" id="colorByStats"> Color by LFC / FDR</label>
+                                    <label title="Color the nodes by your values instead of by gene effect"><input type="checkbox" id="colorByStats"> <span id="statsColorBothTxt">Color by LFC / FDR</span></label>
                                 </div>
                                 <div id="colorStatsOptions" style="display: none; margin-left: 20px;">
                                     <div class="radio-group-inline" style="margin-bottom: 4px;">
-                                        <label><input type="radio" name="colorStatType" value="signed_lfc" checked> LFC</label>
-                                        <label><input type="radio" name="colorStatType" value="abs_lfc"> Absolute LFC</label>
-                                        <label><input type="radio" name="colorStatType" value="fdr"> FDR</label>
+                                        <label><input type="radio" name="colorStatType" value="signed_lfc" checked> <span id="statsColorLfcTxt">LFC</span></label>
+                                        <label><input type="radio" name="colorStatType" value="abs_lfc"> <span id="statsColorAbsTxt">Absolute LFC</span></label>
+                                        <label><input type="radio" name="colorStatType" value="fdr"> <span id="statsColorFdrTxt">FDR</span></label>
                                     </div>
                                     <label style="font-weight: 600; font-size: 10px;">Scale:</label>
                                     <div class="radio-group-inline">
@@ -6350,7 +6350,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_85"></script>
+    <script src="app.js?v=v92_86"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>

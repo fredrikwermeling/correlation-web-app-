@@ -9815,12 +9815,62 @@ class CorrelationExplorer {
         document.getElementById('statsColumnSelect').style.display = 'block';
     }
 
+    // The two With Stats value columns keep the names the user gave them in
+    // the header row; without a header they are LFC and FDR.
+    _sn(key) {
+        return (this.statsNames && this.statsNames[key]) || (key === 'fdr' ? 'FDR' : 'LFC');
+    }
+
+    _cleanStatName(raw, fallback) {
+        const s = String(raw == null ? '' : raw).replace(/^"|"$/g, '').replace(/[<>&"',]/g, ' ').trim();
+        if (!s) return fallback;
+        if (s.toLowerCase() === fallback.toLowerCase()) return fallback;
+        return s.length > 18 ? s.slice(0, 17) + '\u2026' : s;
+    }
+
+    // Second value column: p-value-like numbers (0 to 1) print in scientific
+    // notation and color on a log scale; anything else prints as a plain number.
+    _fmtStat2(v, digits = 2) {
+        return this._stat2PLike === false ? v.toFixed(digits) : v.toExponential(digits);
+    }
+
+    _setStatNames(name1, name2) {
+        this.statsNames = { lfc: this._cleanStatName(name1, 'LFC'), fdr: this._cleanStatName(name2, 'FDR') };
+        const vals = Array.from(this.geneStats?.values() || []);
+        const has1 = vals.some(s => s.lfc != null && !isNaN(s.lfc));
+        const v2 = vals.map(s => s.fdr).filter(v => v != null && !isNaN(v));
+        this._stat2PLike = v2.every(v => v >= 0 && v <= 1);
+        const n1 = this._sn('lfc'), n2 = this._sn('fdr');
+        const both = has1 && v2.length ? `${n1} / ${n2}` : v2.length ? n2 : n1;
+        const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+        set('statsLabelBothTxt', `Show ${both} in label`);
+        set('statsColorBothTxt', `Color by ${both}`);
+        set('statsLabelLfcTxt', n1); set('statsLabelFdrTxt', n2);
+        set('statsColorLfcTxt', n1); set('statsColorAbsTxt', `Absolute ${n1}`); set('statsColorFdrTxt', n2);
+        // Options without data stay in place but are disabled, so nothing shifts.
+        const gate = (sel, on, why) => document.querySelectorAll(sel).forEach(r => {
+            r.disabled = !on;
+            const lab = r.closest('label');
+            if (lab) { lab.style.opacity = on ? '' : '0.45'; lab.title = on ? '' : why; }
+        });
+        gate('input[name="statsLabelDisplay"][value="lfc"], input[name="colorStatType"][value="signed_lfc"], input[name="colorStatType"][value="abs_lfc"]', has1, 'No values in this column');
+        gate('input[name="statsLabelDisplay"][value="fdr"]', v2.length > 0, 'No values in this column');
+        gate('input[name="colorStatType"][value="fdr"]', v2.length > 0 && this._stat2PLike,
+            v2.length ? 'This color scale is for values between 0 and 1, such as a p-value or FDR. Put other values in the first value column.' : 'No values in this column');
+        document.querySelectorAll('input[name="statsLabelDisplay"], input[name="colorStatType"]').forEach(r => {
+            if (r.checked && r.disabled) {
+                const alt = document.querySelector(`input[name="${r.name}"]:not(:disabled)`);
+                if (alt) alt.checked = true;
+            }
+        });
+    }
+
     // Confirms a stats load on the line under the textarea instead of in a
     // modal dialog, so re-loading on every Run is not intrusive.
     _setStatsStatus(nGenes, hasLfc, hasFdr) {
         const el = document.getElementById('statsLoadStatus');
         if (!el) return;
-        const cols = hasLfc && hasFdr ? 'LFC, FDR' : hasLfc ? 'LFC' : hasFdr ? 'FDR' : '';
+        const cols = [hasLfc && this._sn('lfc'), hasFdr && this._sn('fdr')].filter(Boolean).join(', ');
         el.textContent = `\u2713 ${nGenes} genes loaded${cols ? ' with ' + cols : ''}`;
         el.style.color = 'var(--green-700)';
     }
@@ -9858,6 +9908,8 @@ class CorrelationExplorer {
         // Show stats controls if we have statistics
         const hasLfc = lfcColIdx !== '';
         const hasFdr = fdrColIdx !== '';
+        const fileHeaders = this.statsFileData.headers;
+        this._setStatNames(hasLfc ? fileHeaders[parseInt(lfcColIdx)] : '', hasFdr ? fileHeaders[parseInt(fdrColIdx)] : '');
         if (hasLfc || hasFdr) {
             document.getElementById('statsControls').style.display = 'block';
         }
@@ -9882,6 +9934,12 @@ class CorrelationExplorer {
         const firstLine = lines[0].toLowerCase();
         const headerKeywords = ['gene', 'symbol', 'lfc', 'logfc', 'log2fc', 'fdr', 'padj', 'pvalue', 'p-value'];
         let hasHeader = headerKeywords.some(kw => firstLine.includes(kw));
+        // Free column names: a first row whose value cell is text, above a row
+        // whose value cell is a number, is a header too.
+        if (!hasHeader && lines.length > 1) {
+            const cell2 = l => (l.split(/[\t,;]/)[1] || '').trim();
+            hasHeader = cell2(lines[0]) !== '' && isNaN(this._cellNum(cell2(lines[0]))) && !isNaN(this._cellNum(cell2(lines[1])));
+        }
 
         // Detect separator from data lines (not header) - check which separator gives consistent column count
         const dataLines = hasHeader ? lines.slice(1) : lines;
@@ -9907,6 +9965,13 @@ class CorrelationExplorer {
             if (guess.gene >= 0) geneCol = guess.gene;
             lfcCol = guess.lfc;
             fdrCol = guess.fdr;
+            // Columns with names of the user's own: in a table of up to three
+            // columns, the ones left over are the first and second value.
+            if (firstParts.length <= 3) {
+                const free = firstParts.map((_, i) => i).filter(i => i !== geneCol && i !== lfcCol && i !== fdrCol);
+                if (lfcCol < 0 && free.length) lfcCol = free.shift();
+                if (fdrCol < 0 && free.length) fdrCol = free.shift();
+            }
         } else {
             // Assume: Gene, LFC, FDR order if 3 columns; Gene only if 1 column
             const testParts = testLine.split(separator);
@@ -9942,6 +10007,8 @@ class CorrelationExplorer {
         // Show stats controls if we have statistics
         const hasLfc = lfcCol >= 0;
         const hasFdr = fdrCol >= 0;
+        const rawHeader = hasHeader ? lines[0].split(headerSep) : [];
+        this._setStatNames(hasLfc ? rawHeader[lfcCol] : '', hasFdr ? rawHeader[fdrCol] : '');
         if (hasLfc || hasFdr) {
             document.getElementById('statsControls').style.display = 'block';
         }
@@ -14412,10 +14479,10 @@ class CorrelationExplorer {
             titleLines.push(`${_bl} mean: ${cluster?.meanEffect || 'N/A'}`);
             titleLines.push(`${_bl} SD: ${cluster?.sdEffect || 'N/A'}`);
             if (geneStat?.lfc !== undefined && geneStat?.lfc !== null) {
-                titleLines.push(`LFC: ${geneStat.lfc.toFixed(3)}`);
+                titleLines.push(`${this._sn('lfc')}: ${geneStat.lfc.toFixed(3)}`);
             }
             if (geneStat?.fdr !== undefined && geneStat?.fdr !== null) {
-                titleLines.push(`FDR: ${geneStat.fdr.toExponential(2)}`);
+                titleLines.push(`${this._sn('fdr')}: ${this._fmtStat2(geneStat.fdr)}`);
             }
 
             // Keep the facts for our own hover box. vis-network's built-in
@@ -14473,10 +14540,10 @@ class CorrelationExplorer {
                     // uncorrelated gene showed no LFC/FDR.
                     const uncorrStat = this.geneStats?.get(gene) || (originalName ? this.geneStats?.get(originalName) : null);
                     if (uncorrStat?.lfc !== undefined && uncorrStat?.lfc !== null) {
-                        titleLines.push(`LFC: ${uncorrStat.lfc.toFixed(3)}`);
+                        titleLines.push(`${this._sn('lfc')}: ${uncorrStat.lfc.toFixed(3)}`);
                     }
                     if (uncorrStat?.fdr !== undefined && uncorrStat?.fdr !== null) {
-                        titleLines.push(`FDR: ${uncorrStat.fdr.toExponential(2)}`);
+                        titleLines.push(`${this._sn('fdr')}: ${this._fmtStat2(uncorrStat.fdr)}`);
                     }
                     titleLines.push('(no correlations found)');
                     this._nodeFacts.set(gene, titleLines.slice(1));
@@ -16072,8 +16139,8 @@ class CorrelationExplorer {
 
         if (hasStats) {
             headerCells += `
-            <th data-sort="lfc">LFC</th>
-            <th data-sort="fdr">FDR</th>
+            <th data-sort="lfc">${this._sn('lfc')}</th>
+            <th data-sort="fdr">${this._sn('fdr')}</th>
             `;
         }
 
@@ -16190,7 +16257,7 @@ class CorrelationExplorer {
                     if (hasStats) {
                         const gs = this.geneStats?.get(gene);
                         rowHtml += `<td>${gs?.lfc != null && !isNaN(gs.lfc) ? gs.lfc.toFixed(2) : '-'}</td>`
-                            + `<td>${gs?.fdr != null && !isNaN(gs.fdr) ? gs.fdr.toExponential(2) : '-'}</td>`;
+                            + `<td>${gs?.fdr != null && !isNaN(gs.fdr) ? this._fmtStat2(gs.fdr) : '-'}</td>`;
                     }
                     rowHtml += `<td style="text-align: center; white-space: nowrap;"><button class="btn btn-sm gene-effect-btn" style="padding: 2px 6px; font-size: 10px; background: #9ca3af; color: white;" data-gene="${gene}">Gene Effect</button></td>`;
                     tr.innerHTML = rowHtml;
@@ -16404,7 +16471,7 @@ Results:
             let header = isDesignMode ? 'Gene,Gene_Type,' : 'Gene,';
             header += 'Cluster,Has_Correlation,Mean_Effect_All,SD_Effect_All';
             if (isFiltered) header += ',Mean_Effect_Filtered,SD_Effect_Filtered';
-            if (hasStats) header += ',LFC,FDR';
+            if (hasStats) header += `,${this._sn('lfc')},${this._sn('fdr')}`;
             csv += header + '\n';
 
             this.results.clusters.forEach(c => {
@@ -16416,7 +16483,7 @@ Results:
                 if (hasStats) {
                     const geneStat = this.geneStats.get(c.gene);
                     const lfc = geneStat?.lfc !== null && geneStat?.lfc !== undefined ? geneStat.lfc.toFixed(4) : '';
-                    const fdr = geneStat?.fdr !== null && geneStat?.fdr !== undefined ? geneStat.fdr.toExponential(2) : '';
+                    const fdr = geneStat?.fdr !== null && geneStat?.fdr !== undefined ? this._fmtStat2(geneStat.fdr) : '';
                     row += `,${lfc},${fdr}`;
                 }
                 csv += row + '\n';
@@ -17272,7 +17339,7 @@ Results:
                 ctx.fillStyle = '#333';
                 ctx.font = smallFont;
                 ctx.fillText(minLfc.toFixed(1), legendX, gradY + gradientHeight + 16);
-                ctx.fillText('LFC (+/−)' + scaleLabel, legendX, gradY - 4);
+                ctx.fillText(this._sn('lfc') + ' (+/−)' + scaleLabel, legendX, gradY - 4);
                 ctx.fillText(maxLfc.toFixed(1), legendX + gradientWidth - 20, gradY + gradientHeight + 16);
             } else if (colorStatType === 'abs_lfc') {
                 const lfcValues = stats.map(s => Math.abs(s.lfc)).filter(v => v !== null && !isNaN(v));
@@ -17291,7 +17358,7 @@ Results:
                 ctx.fillStyle = '#333';
                 ctx.font = smallFont;
                 ctx.fillText('0', legendX, gradY + gradientHeight + 16);
-                ctx.fillText('|LFC|' + scaleLabel, legendX, gradY - 4);
+                ctx.fillText('|' + this._sn('lfc') + '|' + scaleLabel, legendX, gradY - 4);
                 ctx.fillText(maxLfc.toFixed(1), legendX + gradientWidth - 20, gradY + gradientHeight + 16);
             } else if (colorStatType === 'fdr') {
                 const fdrValues = stats.map(s => s.fdr).filter(v => v !== null && !isNaN(v) && v > 0);
@@ -17310,7 +17377,7 @@ Results:
                 ctx.fillStyle = '#333';
                 ctx.font = smallFont;
                 ctx.fillText(minFdr.toExponential(1), legendX - 5, gradY + gradientHeight + 16);
-                ctx.fillText('FDR' + scaleLabel, legendX, gradY - 4);
+                ctx.fillText(this._sn('fdr') + scaleLabel, legendX, gradY - 4);
                 ctx.fillText('1', legendX + gradientWidth - 8, gradY + gradientHeight + 16);
             }
             legendX += 170;
@@ -17638,7 +17705,7 @@ ${svgNoteLines.map((ln, i) => `<text x="${width / 2}" y="${(filterText ? svgBann
 
                 svg += `  <rect x="${legendX}" y="${gradY}" width="${gradientWidth}" height="${gradientHeight}" fill="url(#signedGradient)" stroke="#999"/>\n`;
                 svg += `  <text x="${legendX}" y="${gradY + gradientHeight + 16}" class="legend-small">${minLfc.toFixed(1)}</text>\n`;
-                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">LFC (+/−)${scaleLabel}</text>\n`;
+                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">${this._sn('lfc')} (+/−)${scaleLabel}</text>\n`;
                 svg += `  <text x="${legendX + gradientWidth - 20}" y="${gradY + gradientHeight + 16}" class="legend-small">${maxLfc.toFixed(1)}</text>\n`;
             } else if (colorStatType === 'abs_lfc') {
                 const lfcValues = stats.map(s => Math.abs(s.lfc)).filter(v => v !== null && !isNaN(v));
@@ -17646,7 +17713,7 @@ ${svgNoteLines.map((ln, i) => `<text x="${width / 2}" y="${(filterText ? svgBann
 
                 svg += `  <rect x="${legendX}" y="${gradY}" width="${gradientWidth}" height="${gradientHeight}" fill="url(#absGradient)" stroke="#999"/>\n`;
                 svg += `  <text x="${legendX}" y="${gradY + gradientHeight + 16}" class="legend-small">0</text>\n`;
-                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">|LFC|${scaleLabel}</text>\n`;
+                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">|${this._sn('lfc')}|${scaleLabel}</text>\n`;
                 svg += `  <text x="${legendX + gradientWidth - 20}" y="${gradY + gradientHeight + 16}" class="legend-small">${maxLfc.toFixed(1)}</text>\n`;
             } else if (colorStatType === 'fdr') {
                 const fdrValues = stats.map(s => s.fdr).filter(v => v !== null && !isNaN(v) && v > 0);
@@ -17654,7 +17721,7 @@ ${svgNoteLines.map((ln, i) => `<text x="${width / 2}" y="${(filterText ? svgBann
 
                 svg += `  <rect x="${legendX}" y="${gradY}" width="${gradientWidth}" height="${gradientHeight}" fill="url(#fdrGradient)" stroke="#999"/>\n`;
                 svg += `  <text x="${legendX - 5}" y="${gradY + gradientHeight + 16}" class="legend-small">${minFdr.toExponential(1)}</text>\n`;
-                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">FDR${scaleLabel}</text>\n`;
+                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">${this._sn('fdr')}${scaleLabel}</text>\n`;
                 svg += `  <text x="${legendX + gradientWidth - 8}" y="${gradY + gradientHeight + 16}" class="legend-small">1</text>\n`;
             }
             legendX += 170;
@@ -17823,9 +17890,9 @@ ${svgNoteLines.map((ln, i) => `<text x="${width / 2}" y="${(filterText ? svgBann
 
             // Add stats label if selected
             if (statsDisplay === 'lfc' && geneStat?.lfc !== null && geneStat?.lfc !== undefined) {
-                label += `\n[LFC:${geneStat.lfc.toFixed(1)}]`;
+                label += `\n[${this._sn('lfc')}:${geneStat.lfc.toFixed(1)}]`;
             } else if (statsDisplay === 'fdr' && geneStat?.fdr !== null && geneStat?.fdr !== undefined) {
-                label += `\n[FDR:${geneStat.fdr.toExponential(1)}]`;
+                label += `\n[${this._sn('fdr')}:${this._fmtStat2(geneStat.fdr, 1)}]`;
             }
 
             updates.push({
@@ -18039,7 +18106,7 @@ ${svgNoteLines.map((ln, i) => `<text x="${width / 2}" y="${(filterText ? svgBann
                 });
 
                 if (colorLegend) colorLegend.innerHTML = `
-                    <div class="legend-item">LFC</div>
+                    <div class="legend-item">${this._sn('lfc')}</div>
                     <div style="display: flex; align-items: center; gap: 4px;">
                         <span style="font-size: 10px;">${minLfc.toFixed(1)}</span>
                         <div style="width: 80px; height: 12px; background: linear-gradient(to right, #b2182b, #f7f7f7, #2166ac); border-radius: 2px;"></div>
@@ -18066,7 +18133,7 @@ ${svgNoteLines.map((ln, i) => `<text x="${width / 2}" y="${(filterText ? svgBann
                 });
 
                 if (colorLegend) colorLegend.innerHTML = `
-                    <div class="legend-item">Absolute LFC</div>
+                    <div class="legend-item">Absolute ${this._sn('lfc')}</div>
                     <div style="display: flex; align-items: center; gap: 4px;">
                         <span style="font-size: 10px;">0</span>
                         <div style="width: 80px; height: 12px; background: linear-gradient(to right, #f5f5f5, #fdae61, #d7191c); border-radius: 2px;"></div>
@@ -18100,7 +18167,7 @@ ${svgNoteLines.map((ln, i) => `<text x="${width / 2}" y="${(filterText ? svgBann
                 });
 
                 if (colorLegend) colorLegend.innerHTML = `
-                    <div class="legend-item">FDR</div>
+                    <div class="legend-item">${this._sn('fdr')}</div>
                     <div style="display: flex; align-items: center; gap: 4px;">
                         <span style="font-size: 10px;">${minFdr.toExponential(1)}</span>
                         <div style="width: 80px; height: 12px; background: linear-gradient(to right, #d7191c, #fdae61, #f5f5f5); border-radius: 2px;"></div>
@@ -19453,7 +19520,7 @@ ${svgNoteLines.map((ln, i) => `<text x="${width / 2}" y="${(filterText ? svgBann
         let clustersHeader = isDesignMode ? 'Gene,Gene_Type,' : 'Gene,';
         clustersHeader += 'Cluster,Has_Correlation,Mean_Effect_All,SD_Effect_All';
         if (this.results.isFiltered) clustersHeader += ',Mean_Effect_Filtered,SD_Effect_Filtered';
-        if (hasStats) clustersHeader += ',LFC,FDR';
+        if (hasStats) clustersHeader += `,${this._sn('lfc')},${this._sn('fdr')}`;
         let clustersCSV = clustersHeader + '\n';
         const geneList = this.results.geneList || [];
         this.results.clusters.forEach(c => {
@@ -19465,7 +19532,7 @@ ${svgNoteLines.map((ln, i) => `<text x="${width / 2}" y="${(filterText ? svgBann
             if (hasStats) {
                 const geneStat = this.geneStats.get(c.gene);
                 const lfc = geneStat?.lfc !== null && geneStat?.lfc !== undefined ? geneStat.lfc.toFixed(4) : '';
-                const fdr = geneStat?.fdr !== null && geneStat?.fdr !== undefined ? geneStat.fdr.toExponential(2) : '';
+                const fdr = geneStat?.fdr !== null && geneStat?.fdr !== undefined ? this._fmtStat2(geneStat.fdr) : '';
                 row += `,${lfc},${fdr}`;
             }
             clustersCSV += row + '\n';
@@ -19806,7 +19873,7 @@ Results:
                 ctx.fillStyle = '#333';
                 ctx.font = smallFont;
                 ctx.fillText(minLfc.toFixed(1), legendX, gradY + gradientHeight + 16);
-                ctx.fillText(`LFC (+/−)${scaleLabel}`, legendX, gradY - 4);
+                ctx.fillText(`${this._sn('lfc')} (+/−)${scaleLabel}`, legendX, gradY - 4);
                 ctx.fillText(maxLfc.toFixed(1), legendX + gradientWidth - 20, gradY + gradientHeight + 16);
             } else if (colorStatType === 'abs_lfc') {
                 const lfcValues = stats.map(s => Math.abs(s.lfc)).filter(v => v !== null && !isNaN(v));
@@ -19825,7 +19892,7 @@ Results:
                 ctx.fillStyle = '#333';
                 ctx.font = smallFont;
                 ctx.fillText('0', legendX, gradY + gradientHeight + 16);
-                ctx.fillText(`|LFC|${scaleLabel}`, legendX, gradY - 4);
+                ctx.fillText(`|${this._sn('lfc')}|${scaleLabel}`, legendX, gradY - 4);
                 ctx.fillText(maxLfc.toFixed(1), legendX + gradientWidth - 20, gradY + gradientHeight + 16);
             } else if (colorStatType === 'fdr') {
                 const fdrValues = stats.map(s => s.fdr).filter(v => v !== null && !isNaN(v) && v > 0);
@@ -19844,7 +19911,7 @@ Results:
                 ctx.fillStyle = '#333';
                 ctx.font = smallFont;
                 ctx.fillText(minFdr.toExponential(1), legendX - 5, gradY + gradientHeight + 16);
-                ctx.fillText(`FDR${scaleLabel}`, legendX, gradY - 4);
+                ctx.fillText(`${this._sn('fdr')}${scaleLabel}`, legendX, gradY - 4);
                 ctx.fillText('1', legendX + gradientWidth - 8, gradY + gradientHeight + 16);
             }
             legendX += 170;
@@ -20105,7 +20172,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
 
                 svg += `  <rect x="${legendX}" y="${gradY}" width="${gradientWidth}" height="${gradientHeight}" fill="url(#signedGradient)" stroke="#999"/>\n`;
                 svg += `  <text x="${legendX}" y="${gradY + gradientHeight + 16}" class="legend-small">${minLfc.toFixed(1)}</text>\n`;
-                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">LFC (+/−)${scaleLabel}</text>\n`;
+                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">${this._sn('lfc')} (+/−)${scaleLabel}</text>\n`;
                 svg += `  <text x="${legendX + gradientWidth - 20}" y="${gradY + gradientHeight + 16}" class="legend-small">${maxLfc.toFixed(1)}</text>\n`;
             } else if (colorStatType === 'abs_lfc') {
                 const lfcValues = stats.map(s => Math.abs(s.lfc)).filter(v => v !== null && !isNaN(v));
@@ -20113,7 +20180,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
 
                 svg += `  <rect x="${legendX}" y="${gradY}" width="${gradientWidth}" height="${gradientHeight}" fill="url(#absGradient)" stroke="#999"/>\n`;
                 svg += `  <text x="${legendX}" y="${gradY + gradientHeight + 16}" class="legend-small">0</text>\n`;
-                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">|LFC|${scaleLabel}</text>\n`;
+                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">|${this._sn('lfc')}|${scaleLabel}</text>\n`;
                 svg += `  <text x="${legendX + gradientWidth - 20}" y="${gradY + gradientHeight + 16}" class="legend-small">${maxLfc.toFixed(1)}</text>\n`;
             } else if (colorStatType === 'fdr') {
                 const fdrValues = stats.map(s => s.fdr).filter(v => v !== null && !isNaN(v) && v > 0);
@@ -20121,7 +20188,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
 
                 svg += `  <rect x="${legendX}" y="${gradY}" width="${gradientWidth}" height="${gradientHeight}" fill="url(#fdrGradient)" stroke="#999"/>\n`;
                 svg += `  <text x="${legendX - 5}" y="${gradY + gradientHeight + 16}" class="legend-small">${minFdr.toExponential(1)}</text>\n`;
-                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">FDR${scaleLabel}</text>\n`;
+                svg += `  <text x="${legendX}" y="${gradY - 4}" class="legend-small">${this._sn('fdr')}${scaleLabel}</text>\n`;
                 svg += `  <text x="${legendX + gradientWidth - 8}" y="${gradY + gradientHeight + 16}" class="legend-small">1</text>\n`;
             }
             legendX += 170;
@@ -46792,7 +46859,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         if (byStats && this.geneStats && this.geneStats.size > 0) {
             const scaleLabel = (document.querySelector('input[name="colorScale"]:checked')?.value || 'all') === 'network' ? ' (network)' : ' (all genes)';
             const type = document.querySelector('input[name="colorStatType"]:checked')?.value || 'signed_lfc';
-            const cap = (type === 'signed_lfc' ? 'LFC (+/−)' : type === 'fdr' ? 'FDR' : '|LFC|') + scaleLabel;
+            const cap = (type === 'signed_lfc' ? this._sn('lfc') + ' (+/−)' : type === 'fdr' ? this._sn('fdr') : '|' + this._sn('lfc') + '|') + scaleLabel;
             cols.push({ slot: 170, drawn: Math.max(120, meas('Node Color:', titleFont), meas(cap, smallFont)) });
         }
         return cols.reduce((sum, col, i) => sum + (i === cols.length - 1 ? col.drawn : col.slot), 0);
