@@ -10658,7 +10658,8 @@ class CorrelationExplorer {
         ov.style.cssText = 'position:fixed; inset:0; z-index:11000; background:rgba(0,0,0,0.35); display:flex; align-items:flex-start; justify-content:center; padding-top:9vh;';
         const note = (r) => {
             const parts = [];
-            if (same(r.cutoff, suggested.cutoff)) parts.push('<b style="color:#4c782e;">Suggested</b>');
+            // Only a suggestion when it differs from the cutoff already in use.
+            if (same(r.cutoff, suggested.cutoff) && !same(r.cutoff, cutoff)) parts.push('<b style="color:#4c782e;">Suggested for a readable figure</b>');
             if (same(r.cutoff, cutoff)) parts.push('Current setting');
             if (r.correlations > this._NET_READABLE) parts.push('<span style="color:#b45309;">Too many for a readable figure</span>');
             else if (r.correlations > this._NET_FULLPAGE) parts.push('Opens in Full page');
@@ -10666,7 +10667,7 @@ class CorrelationExplorer {
         };
         ov.innerHTML = `<div style="background:#fff; border-radius:8px; box-shadow:0 20px 45px rgba(0,0,0,0.25); width:620px; max-width:94vw; max-height:80vh; display:flex; flex-direction:column; padding:16px 18px; font-size:12px; color:#374151;">
             <div style="font-weight:700; font-size:14px; color:#4c782e; margin-bottom:6px;">Choose a correlation cutoff</div>
-            <div style="color:#6b7280; line-height:1.5; margin-bottom:10px;">${fmt(nGenes)} genes give ${fmt(nNow)} correlations at cutoff ${cutoff.toFixed(2)}. A network stays readable up to about ${fmt(this._NET_READABLE)}. Pick the cutoff to draw.</div>
+            <div style="color:#6b7280; line-height:1.5; margin-bottom:10px;">${fmt(nGenes)} genes give ${fmt(nNow)} correlations at cutoff ${cutoff.toFixed(2)}. A network stays readable up to about ${fmt(this._NET_READABLE)}. Pick the cutoff to draw.<br><b style="color:#4c782e;">Recommended cutoff: 0.3 to 0.5.</b> A higher cutoff keeps only the strongest correlations.</div>
             <div style="overflow:auto; border:1px solid #e5e7eb; border-radius:6px;">
             <table style="width:100%; border-collapse:collapse; font-size:12px;">
                 <thead><tr style="background:#f9fafb; text-align:left; position:sticky; top:0; white-space:nowrap;">
