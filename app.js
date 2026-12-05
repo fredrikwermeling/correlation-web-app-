@@ -10700,7 +10700,10 @@ class CorrelationExplorer {
         };
         const cancel = () => {
             close();
-            this.showStatus('info', 'No network drawn. Raise the cutoff or shorten the gene list, then run again.');
+            // Opened from Compare with a network already on screen: that network stays, so there is nothing to report.
+            const drawn = !!(this.network && document.querySelector('#networkPlot canvas'));
+            if (drawn) { const st = document.getElementById('analysisStatus'); if (st) st.innerHTML = ''; }
+            else this.showStatus('info', 'No network drawn. Raise the cutoff or shorten the gene list, then run again.');
         };
         const draw = () => {
             const row = list.find(r => same(r.cutoff, picked));
