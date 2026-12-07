@@ -49982,7 +49982,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const txr = this.txIdentity?.byCellLine?.[cl]?.s === 'other' ? this._txIdentityOf(cl) : null;
             const txNote = txr?.like ? `${txr.likeNote}, unlike most cell lines of its type` : '';
             const txStr = txNote
-                ? `<span style="color:#b45309; cursor:help; font-weight:700;" title="${this.esc(txNote)}: its five most similar cell lines by whole transcriptome are all from other tissues, while ${txr?.peers ? `${txr.peers - (txr.peersApart || 0)} of the ${txr.peers} other cell lines of its subtype` : 'most cell lines of its subtype'} do look like their tissue. Worth checking; not proof of a wrong label.${this.problematicLines?.byCellLine?.[cl]?.category ? ` Cellosaurus lists it as ${this.esc(String(this.problematicLines.byCellLine[cl].category).toLowerCase())}.` : ''}">&#8776;</span>`
+                ? `<span style="color:#b45309; cursor:help; font-weight:700;" title="${this.esc(txNote)}: its five most similar cell lines by whole transcriptome are all from other tissues, while ${txr?.peers ? `${txr.peers - (txr.peersApart || 0)} of the ${txr.peers} other cell lines of its subtype` : 'most cell lines of its subtype'} do look like their tissue. Worth checking; not proof of a wrong label.${this.problematicLines?.byCellLine?.[cl]?.category ? ` Cellosaurus lists it as ${this.esc(String(this.problematicLines.byCellLine[cl].category).toLowerCase())}.` : ''}">&#8800;</span>`
                 : '';
             const org = this._originMark(cl);
             const titleParts = [name, lin, sub, sx.title, org.title, vLbl ? vLbl + '-transformed' : '', prob ? prob.category : '', txNote].filter(Boolean).join(' · ');

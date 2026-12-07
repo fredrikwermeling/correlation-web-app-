@@ -5575,7 +5575,7 @@
           <ul style="margin:4px 0 10px 20px;">
             <li><b>Click a name</b> for a short summary to the right, with a button to the cell line's Wiki. Shift-click opens the Wiki directly.</li>
             <li><b>Sort</b>: by name, by the expression or the gene effect of a gene you type, by drug response, by number of papers, and more. The arrow reverses the order.</li>
-            <li><b>Marks before a name</b>: <span style="color:#2563eb; font-weight:700;">&#9794;</span> / <span style="color:#db2777; font-weight:700;">&#9792;</span> sex; <b style="color:#9ca3af;">P</b> primary tumor, <b style="color:#7c3aed;">M</b> metastasis, <b style="color:#b45309;">R</b> recurrence; <b>&#9888;</b> a problem recorded by Cellosaurus; <b style="color:#92400e;">&#8776;</b> gene expression unlike the cell line's own type; &#129440; transformed by a virus. Hover any mark to read what it says.</li>
+            <li><b>Marks before a name</b>: <span style="color:#2563eb; font-weight:700;">&#9794;</span> / <span style="color:#db2777; font-weight:700;">&#9792;</span> sex; <b style="color:#9ca3af;">P</b> primary tumor, <b style="color:#7c3aed;">M</b> metastasis, <b style="color:#b45309;">R</b> recurrence; <b>&#9888;</b> a problem recorded by Cellosaurus; <b style="color:#92400e;">&#8800;</b> gene expression unlike the cell line's own type; &#129440; transformed by a virus. Hover any mark to read what it says.</li>
           </ul>
 
           <p style="margin-top:14px;"><strong>2. Analyze</strong></p>
@@ -5598,7 +5598,7 @@
             <li>These groups are also quick filters. A flagged cell line can still be a good experimental model; it just cannot be evidence about the tumor type on its label.</li>
           </ul>
           <p><strong>P / M / R</strong>: where the sample was taken, from the DepMap Model table. Cell lines with no record carry no letter.</p>
-          <p><strong style="color:#92400e;">&#8776; Expression mark</strong>: this cell line stands apart from its own type: its five most similar cell lines by gene expression are all from other tissues, it is clearly more similar to them than to its own subtype, and the other cell lines of its subtype do look like their tissue. Worth checking, not proof of a wrong label. A subtype that as a whole resembles another tissue, as cutaneous squamous cell lines resemble head and neck ones, gets no mark.</p>
+          <p><strong style="color:#92400e;">&#8800; Expression mark</strong>: this cell line stands apart from its own type: its five most similar cell lines by gene expression are all from other tissues, it is clearly more similar to them than to its own subtype, and the other cell lines of its subtype do look like their tissue. Worth checking, not proof of a wrong label. A subtype that as a whole resembles another tissue, as cutaneous squamous cell lines resemble head and neck ones, gets no mark.</p>
           <p><strong>&#129440; Virus marks</strong>: Cellosaurus records which virus the cell line was transformed by. 53 of the 1,208 cell lines carry one, most often EBV, HPV16/18 or HBV. It matters because viral proteins override the cell's own pathways: an HPV-transformed cell line behaves as p53- and RB-deficient whatever its <em>TP53</em> and <em>RB1</em> sequence says. <b>A cell line without the mark has no such record</b>, which is not the same as being free of the virus.</p>
           <p><strong>Sex symbols</strong>: upright symbols are from the patient record, italic ones are read from gene expression when the record is missing, and a gray ? means unknown either way.</p>
           </details>
@@ -6349,7 +6349,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_90"></script>
+    <script src="app.js?v=v92_91"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
