@@ -51003,14 +51003,6 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // Collapse the cell-line detail panel back to the placeholder. Used by the
     // phone-only Close button, since on a phone the detail stacks under the list
     // and the executive summary otherwise takes over the screen with no way out.
-    _syncClbDetailMore() {
-        const more = document.getElementById('clbDetailMore');
-        const t = document.getElementById('clbDetailMoreToggle');
-        if (!more || !t) return;
-        more.style.display = this._clbCardMoreOpen ? '' : 'none';
-        t.innerHTML = this._clbCardMoreOpen ? 'Fewer details &#9652;' : 'More details &#9662;';
-    }
-
     closeCellLineDetail() {
         const panel = document.getElementById('clbDetailPanel');
         const content = document.getElementById('clbDetailContent');
@@ -51211,8 +51203,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         top += `<div class="clb-detail-section clb-keep-mobile" style="margin-bottom:12px;">`;
         top += `<button id="clbWikiBtn" class="btn btn-outline btn-sm" style="width:100%; font-size:11px; padding:5px 8px; color:var(--green-700); border-color:var(--green-400);" title="Open the cell line Wiki (patient origin, classification, mutation profile, fusions, signatures, STR authentication)">Wiki, deep dive on this cell line</button>`;
         top += `</div>`;
-        // The summary and Wiki cover most needs; the detail rows below sit
-        // behind the "More details" toggle.
+        // Summary and Wiki button end here; the detail rows follow.
         const headEnd = top.length;
         top += `<div class="clb-detail-section">`;
         top += `<div class="clb-stat-row"><span class="clb-stat-label">Tissue</span><span class="clb-stat-value">${lineage || '-'}</span></div>`;
@@ -51550,16 +51541,10 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         top += `</div>`;
         document.getElementById('clbDetailTop').innerHTML = top.slice(0, headEnd);
         document.getElementById('clbDetailRest').innerHTML = top.slice(headEnd);
-        this._syncClbDetailMore();
 
         // Wire the deep-dive entry point and gene-list toggles (re-wired on every
         // re-render because the DOM is replaced in place).
         document.getElementById('clbWikiBtn')?.addEventListener('click', () => this.openCellLineWiki(cellLineId));
-        const moreT = document.getElementById('clbDetailMoreToggle');
-        if (moreT && !moreT._wired) {
-            moreT._wired = true;
-            moreT.addEventListener('click', (e) => { e.preventDefault(); this._clbCardMoreOpen = !this._clbCardMoreOpen; this._syncClbDetailMore(); });
-        }
         ['clb-hotspot', 'clb-damaging', 'clb-fusion'].forEach(id => {
             const btn = document.getElementById(id + '-btn');
             if (!btn) return;
