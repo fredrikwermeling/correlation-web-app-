@@ -1981,12 +1981,11 @@ class CorrelationExplorer {
             try { this.virusRna = await virusRnaRes.json(); }
             catch (e) { this.virusRna = null; }
         }
-        // HLA alleles typed from the reads; the button stays hidden without the file.
+        // HLA alleles typed from the reads.
         if (hlaTypesRes && hlaTypesRes.ok) {
             try { this.hlaTypes = await hlaTypesRes.json(); }
             catch (e) { this.hlaTypes = null; }
         }
-        { const hb = document.getElementById('clbHlaBtn'); if (hb) hb.style.display = this.hlaTypes ? '' : 'none'; }
         if (txIdentityRes && txIdentityRes.ok) {
             try { this.txIdentity = await txIdentityRes.json(); }
             catch (e) { this.txIdentity = null; }
@@ -45115,7 +45114,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const modal = document.getElementById('hlaModal'), body = document.getElementById('hlaBody');
         if (!modal || !body) return;
         modal.style.display = 'flex';
-        if (!H) { body.innerHTML = this._gbDesc('HLA types not loaded.'); return; }
+        if (!H) { body.innerHTML = `<div class="gb-verdict"><b>The HLA typing of the cell lines is in progress.</b> The alleles will be listed here when it has finished.</div>` + this._hlaSources(); return; }
         const g = this._hlaGene && H.genes.includes(this._hlaGene) ? this._hlaGene : H.genes[0];
         const class2 = this._hlaIsClass2(g);
         // Class II is judged against HLA-DRA expression, which needs the mRNA matrix.
@@ -45152,7 +45151,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const tab = (x) => `<button type="button" data-hla-gene="${x}" class="btn btn-sm ${x === g ? 'btn-primary' : 'btn-outline'}" style="font-size:11px; padding:3px 10px;">${x}</button>`;
         const c1 = H.genes.filter(x => !this._hlaIsClass2(x)), c2 = H.genes.filter(x => this._hlaIsClass2(x));
         const check = (attr, on, txt) => `<label class="gb-m" style="display:inline-flex; gap:5px; align-items:center; font-size:11px; margin:0 14px 6px 0;"><input type="checkbox" ${attr} ${on ? 'checked' : ''}> ${txt}</label>`;
-        body.innerHTML = this._gbDesc(`HLA alleles of the cell lines, typed from the sequencing reads of the HLA region. ${Object.keys(H.byCellLine).length.toLocaleString()} of the ${total.toLocaleString()} cell lines have public reads (RNA for ${H.nRna.toLocaleString()}, DNA for ${H.nDna.toLocaleString()}); the others could not be typed.`)
+        body.innerHTML = this._gbDesc(`HLA alleles of the cell lines, typed from the sequencing reads of the HLA region. ` + (H.partial ? `${Object.keys(H.byCellLine).length.toLocaleString()} cell lines are typed so far (RNA for ${H.nRna.toLocaleString()}, DNA for ${H.nDna.toLocaleString()}); about 720 of the ${total.toLocaleString()} have public reads.` : `${Object.keys(H.byCellLine).length.toLocaleString()} of the ${total.toLocaleString()} cell lines have public reads (RNA for ${H.nRna.toLocaleString()}, DNA for ${H.nDna.toLocaleString()}); the others could not be typed.`))
+            + (H.partial ? `<div class="gb-verdict"><b>The typing is still in progress.</b> This is what has finished so far; more cell lines are added as the run continues.</div>` : '')
             + `<ul class="gb-desc" style="margin:0 0 8px; padding-left:18px;">`
             + `<li>The alleles listed are the ones found in DNA when the cell line has DNA reads, otherwise the ones found in RNA.</li>`
             + `<li>A cell line with <b>one</b> allele of a gene is either homozygous or has lost one copy; the typing cannot tell these apart.</li>`
@@ -45171,7 +45171,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
 
     _hlaWire() {
         const hb = document.getElementById('clbHlaBtn');
-        if (hb) { hb.style.display = this.hlaTypes ? '' : 'none'; hb.addEventListener('click', () => { const m = document.getElementById('hlaModal'); if (m) m.scrollTop = 0; this.openHlaPanel(); }); }
+        if (hb) { hb.addEventListener('click', () => { const m = document.getElementById('hlaModal'); if (m) m.scrollTop = 0; this.openHlaPanel(); }); }
         const hm = document.getElementById('hlaModal');
         document.getElementById('hlaCloseBtn')?.addEventListener('click', () => { if (hm) hm.style.display = 'none'; });
         hm?.addEventListener('click', (e) => {
