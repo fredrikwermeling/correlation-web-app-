@@ -5744,6 +5744,10 @@
 
               <span class="clb-break"></span>
               <select id="clbAccessFilter" style="width:250px;" title="Filter by how often a cell line appears in papers (Europe PMC), or by which cell bank sells it (Cellosaurus). One pick of each kind can be active."><option value="">Literature use / cell bank...</option></select>
+              <div id="clbHlaFilterWrap" class="clb-pair">
+                <select id="clbHlaFilter" data-filter-placeholder="Search, for example DRB1*04:01 or drb10401" style="width:140px;" title="Keep cell lines that carry an HLA allele, or that express class II. One allele per gene can be active."><option value="">HLA type...</option></select>
+                <button id="clbHlaBtn" class="btn btn-outline btn-sm clb-icon-btn" type="button" title="HLA overview: every allele of a gene with the cell lines that carry it, and combinations of alleles to keep or leave out">&#9638;</button>
+              </div>
               <span class="clb-sep"></span>
               <div id="clbCollectionFilterWrap" class="clb-anchor">
                 <button id="clbCollectionBtn" class="btn btn-outline btn-sm" type="button" title="Pick or exclude quick filters (include/exclude, like the alteration grids)">Quick filters<span id="clbCollectionCount" style="color:#6b7280; font-weight:400; margin-left:5px;"></span></button>
@@ -5751,7 +5755,6 @@
               </div>
               <button id="clbCollectionsInfoBtn" class="btn btn-outline btn-sm clb-icon-btn" title="What each quick filter includes, and the rule used to decide membership">?</button>
               <span class="clb-sep"></span>
-              <button id="clbHlaBtn" class="btn btn-outline btn-sm mobile-hide" type="button" title="HLA class I and class II alleles of the cell lines: pick an allele to list the cell lines that carry it">HLA types</button>
               <button id="clbCustomCLBtn" class="btn btn-outline btn-sm mobile-hide" type="button" title="Restrict the list to a specific set of cell lines you paste in">Custom cell lines<span id="customCLFilterCountCLB" style="color:#6b7280; font-weight:400; margin-left:5px;"></span></button>
 
               <!-- Always present, like the scatter's: the row stays put whether
@@ -6368,7 +6371,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_95"></script>
+    <script src="app.js?v=v92_96"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>

@@ -45126,7 +45126,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const listed = this._clbVisibleCellLines || [];
         const narrowed = listed.length > 0 && listed.length < total;
         const onlyListed = !!this._hlaOnlyListed && narrowed;
-        const exprOnly = class2 && !!this._hlaExprOnly && this.expressionLoaded;
+        const states = this._clbCollectionStates;
+        const exprOnly = class2 && this.expressionLoaded && states.get('hla_class2_expr') === 'include';
         const typed = (onlyListed ? listed : this.metadata.cellLines).filter(id => H.byCellLine[id]);
         const expressed = (id) => { const v = this._hlaClass2Expr(id); return v != null && v >= 3; };
         const rows = new Map();
@@ -45137,16 +45138,19 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             nGene++;
             for (const al of x.alleles) (rows.get(al) || rows.set(al, []).get(al)).push(id);
         }
-        this._hlaRows = rows;
         const link = (id) => {
             const x = this._hlaOf(id).genes[g];
             const dim = class2 && this.expressionLoaded && !expressed(id);
             const why = `${this._hlaFmt(g, x.alleles)}${x.alleles.length === 1 ? ' (one allele found)' : ''}, from ${x.dna && x.rna ? (x.differ ? 'DNA; RNA gives ' + this._hlaFmt(g, x.rna) : 'RNA and DNA') : x.dna ? 'DNA' : 'RNA'}${dim ? '. Class II is not expressed in this cell line' : ''}. Click to open its Wiki`;
             return `<a href="#" class="gb-cl" data-hla-cl="${this.esc(id)}" data-hover-cl="${this.esc(id)}" data-hover-why="${this.esc(why)}"${dim ? ' style="color:#9ca3af;"' : ''}>${this.esc(this.getCellLineName(id) || id)}</a>`;
         };
+        // Keep / leave out set the same filters as the HLA type menu, so the
+        // combination built here is the one the browser lists.
+        const pickBtn = (id, what, txt, tip) => { const on = states.get(id) === what; return `<button type="button" data-hla-pick="${this.esc(id)}" data-hla-what="${what}" title="${tip}" style="font-size:10px; padding:1px 7px; border-radius:10px; cursor:pointer; border:1px solid ${on ? (what === 'include' ? '#4c782e' : '#991b1b') : '#d1d5db'}; background:${on ? (what === 'include' ? '#dcfce7' : '#fef2f2') : '#fff'}; color:${on ? (what === 'include' ? '#4c782e' : '#991b1b') : '#6b7280'};">${txt}</button>`; };
         const table = [...rows.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([al, ids]) => [
-            `<a href="#" data-hla-open="${this.esc(al)}" title="List ${ids.length === 1 ? 'this cell line' : `these ${ids.length} cell lines`} in the Cell Line Browser" style="color:#3730a3; white-space:nowrap;"><b>${this.esc(g)}*${this.esc(al)}</b></a>`,
-            `<a href="#" data-hla-open="${this.esc(al)}" style="color:#3730a3;"><b>${ids.length}</b></a> <span class="gb-m">${nGene ? Math.round(100 * ids.length / nGene) : 0}%</span>`,
+            `<b style="white-space:nowrap;">${this.esc(g)}*${this.esc(al)}</b>`,
+            `<span style="white-space:nowrap;">${pickBtn(`hla_${g}*${al}`, 'include', 'Keep', 'Keep only cell lines that carry this allele')} ${pickBtn(`hla_${g}*${al}`, 'exclude', 'Leave out', 'Leave out cell lines that carry this allele')}</span>`,
+            `<b>${ids.length}</b> <span class="gb-m">${nGene ? Math.round(100 * ids.length / nGene) : 0}%</span>`,
             ids.slice(0, 40).map(link).join(', ') + (ids.length > 40 ? ` <span class="gb-m">and ${ids.length - 40} more</span>` : '')]);
         const tab = (x) => `<button type="button" data-hla-gene="${x}" class="btn btn-sm ${x === g ? 'btn-primary' : 'btn-outline'}" style="font-size:11px; padding:3px 10px;">${x}</button>`;
         const c1 = H.genes.filter(x => !this._hlaIsClass2(x)), c2 = H.genes.filter(x => this._hlaIsClass2(x));
@@ -45158,15 +45162,29 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             + `<li>A cell line with <b>one</b> allele of a gene is either homozygous or has lost one copy; the typing cannot tell these apart.</li>`
             + `<li><b>Class II</b> alleles matter only where class II is expressed. Cell lines that do not express it (HLA-DRA below 3 log2 TPM+1) are shown in gray.</li>`
             + `</ul>`
-            + this._gbDesc(`Click an allele or a count to list those cell lines in the Cell Line Browser. Click a cell line for its Wiki; hover it for its type.`)
+            + this._gbDesc(`Use <b>Keep</b> and <b>Leave out</b> to build a combination across genes, for example A*02:01 kept and B*07:02 left out. It filters the Cell Line Browser directly. Click a cell line for its Wiki; hover it for its type.`)
+            + this._hlaComboHtml()
             + `<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px;"><span class="gb-m" style="font-size:11px;">Class I</span>${c1.map(tab).join('')}<span class="gb-m" style="font-size:11px; margin-left:10px;">Class II</span>${c2.map(tab).join('')}</div>`
             + `<div style="min-height:22px;">`
             + (narrowed ? check('data-hla-listed', onlyListed, `Only the ${listed.length.toLocaleString()} cell lines now listed in the browser`) : '')
-            + (class2 ? (this.expressionLoaded ? check('data-hla-expr', exprOnly, 'Only cell lines that express class II') : `<span class="gb-m" style="font-size:11px;">Loading expression data...</span>`) : '')
+            + (class2 ? (this.expressionLoaded ? check('data-hla-pick="hla_class2_expr" data-hla-what="include"', exprOnly, 'Only cell lines that express class II') : `<span class="gb-m" style="font-size:11px;">Loading expression data...</span>`) : '')
             + `</div>`
             + `<div class="gb-verdict"><b>${rows.size}</b> different HLA-${this.esc(g)} alleles in <b>${nGene.toLocaleString()}</b> typed cell lines${exprOnly ? ' that express class II' : ''}.</div>`
-            + (table.length ? this._gbTable(['Allele', 'Cell lines', 'Carried by'], table).replace('gb-table"', 'gb-table gb-table-left"') : '<div class="gb-empty">No typed cell line here.</div>')
+            + (table.length ? this._gbTable(['Allele', 'Filter', 'Cell lines', 'Carried by'], table).replace('gb-table"', 'gb-table gb-table-left"') : '<div class="gb-empty">No typed cell line here.</div>')
             + this._hlaSources();
+    }
+
+    // The HLA picks now active, with the number of cell lines they leave.
+    _hlaComboHtml() {
+        const picks = [...this._clbCollectionStates].filter(([id]) => id.startsWith('hla_'));
+        if (!picks.length) return '';
+        const mem = this._collectionMembership || {};
+        const n = this.metadata.cellLines.filter(cl => picks.every(([id, s]) => !!mem[id]?.has(cl) === (s === 'include'))).length;
+        const chip = ([id, s]) => `<span style="background:${s === 'include' ? '#dcfce7' : '#fef2f2'}; color:${s === 'include' ? '#4c782e' : '#991b1b'}; padding:1px 7px; border-radius:10px; white-space:nowrap;">${s === 'include' ? '+' : '\u2212'} ${this.esc(this._getCollectionLabel(id))}</span>`;
+        return `<div style="margin:0 0 8px; padding:7px 10px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px; font-size:11px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">`
+            + `<b style="color:#374151;">Combination:</b> ${picks.map(chip).join(' ')} <span class="gb-m">${n.toLocaleString()} cell line${n === 1 ? '' : 's'}, before the other filters of the browser</span>`
+            + `<span style="flex:1;"></span><button type="button" data-hla-show class="btn btn-primary btn-sm" style="font-size:11px; padding:3px 10px;">Show in the browser</button>`
+            + `<button type="button" data-hla-clear class="btn btn-outline btn-sm" style="font-size:11px; padding:3px 10px;">Clear</button></div>`;
     }
 
     _hlaWire() {
@@ -45177,13 +45195,10 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         hm?.addEventListener('click', (e) => {
             const t = e.target.closest('[data-hla-gene]');
             if (t) { this._hlaGene = t.dataset.hlaGene; this.openHlaPanel(); return; }
-            const o = e.target.closest('[data-hla-open]');
-            if (o) {
-                e.preventDefault();
-                const al = o.dataset.hlaOpen, g = this._hlaGene || this.hlaTypes.genes[0], cells = this._hlaRows?.get(al) || [];
-                if (cells.length) this._clbListCellLines(cells, `${cells.length} cell line${cells.length === 1 ? '' : 's'} with HLA-${g}*${al}`, 'hlaModal');
-                return;
-            }
+            const pk = e.target.closest('button[data-hla-pick]');
+            if (pk) { this._hlaSetPick(pk.dataset.hlaPick, this._clbCollectionStates.get(pk.dataset.hlaPick) === pk.dataset.hlaWhat ? null : pk.dataset.hlaWhat); return; }
+            if (e.target.closest('[data-hla-clear]')) { for (const id of [...this._clbCollectionStates.keys()]) if (id.startsWith('hla_')) this._clbCollectionStates.delete(id); this._hlaSetPick(); return; }
+            if (e.target.closest('[data-hla-show]')) { hm.style.display = 'none'; return; }
             const a = e.target.closest('[data-hla-cl]');
             if (!a) return;
             e.preventDefault();
@@ -45191,11 +45206,20 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             this.openCellLineWiki(a.dataset.hlaCl).then(() => { const w = document.getElementById('clbWikiModal'); if (w) w.style.zIndex = '1375'; });
         });
         hm?.addEventListener('change', (e) => {
-            if (e.target.matches('[data-hla-listed]')) this._hlaOnlyListed = e.target.checked;
-            else if (e.target.matches('[data-hla-expr]')) this._hlaExprOnly = e.target.checked;
-            else return;
+            if (e.target.matches('input[data-hla-pick]')) { this._hlaSetPick(e.target.dataset.hlaPick, e.target.checked ? 'include' : null); return; }
+            if (!e.target.matches('[data-hla-listed]')) return;
+            this._hlaOnlyListed = e.target.checked;
             this.openHlaPanel();
         });
+    }
+
+    // Set (or with no id, just apply) an HLA pick, then redraw the browser's
+    // filters and this panel.
+    _hlaSetPick(id, state) {
+        if (id) { if (state) this._clbCollectionStates.set(id, state); else this._clbCollectionStates.delete(id); }
+        this._renderCollectionPanel();
+        this.renderCellLineList();
+        this.openHlaPanel();
     }
 
     // HLA section of the cell line Wiki; '' when there is no HLA data file.
@@ -46385,6 +46409,16 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         mem.tx_identity_other = new Set();
         for (const [cl, r] of Object.entries(this.txIdentity?.byCellLine || {})) if (r.s === 'other') mem.tx_identity_other.add(cl);
 
+        // HLA: one set per allele, and class II expression, for the HLA type menu.
+        if (this.hlaTypes) {
+            for (const cl of clLines) {
+                const x = this._hlaOf(cl);
+                if (!x) continue;
+                for (const [g, v] of Object.entries(x.genes)) for (const al of v.alleles) (mem[`hla_${g}*${al}`] ||= new Set()).add(cl);
+            }
+            mem.hla_class2_expr = new Set(clLines.filter(cl => { const v = this._hlaClass2Expr(cl); return v != null && v >= 3; }));
+        }
+
         this._collectionMembership = mem;
     }
 
@@ -46794,6 +46828,12 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             'diffuse large b-cell lymphoma': ['dlbcl'],
         };
         const lower = text.toLowerCase();
+        // HLA alleles are found without their punctuation too: drb10401, drb1 0401, hla-drb1*04:01.
+        if (/^[A-Z0-9]+\*\d+:\d+/.test(text)) {
+            const [g, al] = lower.replace(/^\u2713\s*/, '').split('*');
+            const d = al.replace(/[^0-9]/g, '');
+            [g + d, `${g} ${d}`, `${g}*${d}`, `${g} ${al}`, `hla-${g}*${al}`, `hla${g}${d}`].forEach(k => keys.add(k));
+        }
         for (const [k, vals] of Object.entries(EXTRA)) {
             if (lower.includes(k)) vals.forEach(v => keys.add(v));
         }
@@ -48117,6 +48157,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     }
 
     _getCollectionLabel(id) {
+        // HLA picks are made in the HLA type menu and have no catalog entry.
+        if (id === 'hla_class2_expr') return 'Class II expressed';
+        if (id.startsWith('hla_')) return 'HLA-' + id.slice(4);
         const def = this._curatedCollectionsCatalog()[id];
         return def ? def.label : id;
     }
@@ -48556,6 +48599,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         document.getElementById('clbGridCnBtn')?.addEventListener('click', () => this.showOncoprint('clb', 'cn'));
         document.getElementById('clbGridLofBtn')?.addEventListener('click', () => this.showOncoprint('clb', 'lof'));
         document.getElementById('clbLofFilter')?.addEventListener('change', () => this._onClbLofMenu());
+        document.getElementById('clbHlaFilter')?.addEventListener('change', () => this._onClbHlaMenu());
         document.getElementById('clbAccessFilter')?.addEventListener('change', () => this._onClbAccessMenu());
 
         // Custom cell lines moved from a text box in the toolbar to a popout,
@@ -49269,6 +49313,30 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 : '<option value="" selected>Literature use / cell bank...</option>') + groups;
             asel.value = picks.length ? '__cur' : '';
         }
+        // HLA type: alleles grouped by gene, counted in the cell lines the
+        // other filters leave. One allele per gene, plus class II expression.
+        const hsel = document.getElementById('clbHlaFilter');
+        if (hsel) {
+            const H = this.hlaTypes;
+            const picks = [...this._clbCollectionStates].filter(([id, s]) => id.startsWith('hla_') && s === 'include').map(([id]) => id);
+            let groups = '<option disabled>The HLA typing of the cell lines is in progress</option>';
+            if (H) {
+                const cohort = this._clbCohortExcluding('hla');
+                const count = (id) => { let n = 0; const set = mem[id]; if (set) for (const cl of set) if (cohort.has(cl)) n++; return n; };
+                const mark = (id) => picks.includes(id) ? '\u2713 ' : '';
+                groups = `<optgroup label="All">${opt('hla:', `Any HLA type (n=${cohort.size})`, null)}</optgroup>`
+                    + (this.expressionLoaded ? `<optgroup label="Class II expression">${opt('hla_class2_expr', `${mark('hla_class2_expr')}Class II expressed (n=${count('hla_class2_expr')})`, null)}</optgroup>` : '')
+                    + H.genes.map(g => {
+                        const pre = `hla_${g}*`;
+                        const als = Object.keys(mem).filter(id => id.startsWith(pre)).map(id => [id, count(id)]).filter(([id, n]) => n > 0 || picks.includes(id)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+                        return als.length ? `<optgroup label="HLA-${g}">${als.map(([id, n]) => opt(id, `${mark(id)}${id.slice(4)} (n=${n})`, null)).join('')}</optgroup>` : '';
+                    }).join('');
+            }
+            hsel.innerHTML = (picks.length
+                ? `<option value="__cur" hidden selected>${this.esc(picks.map(id => id === 'hla_class2_expr' ? 'Class II expressed' : id.slice(4)).join(' + '))}</option>`
+                : '<option value="" selected>HLA type...</option>') + groups;
+            hsel.value = picks.length ? '__cur' : '';
+        }
         const lsel = document.getElementById('clbLofFilter');
         const fd = this.functionalLoss?.geneData;
         if (lsel && fd) {
@@ -49297,6 +49365,19 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         if (!m) return;
         for (const id of m.ids) if (this._clbCollectionStates.get(id) === 'include') this._clbCollectionStates.delete(id);
         if (!clear) this._clbCollectionStates.set(v, 'include');
+        this._renderCollectionPanel();
+        this.renderCellLineList();
+    }
+
+    // A pick replaces the allele already chosen for the same gene; picks of
+    // other genes and the class II choice stay.
+    _onClbHlaMenu() {
+        const v = document.getElementById('clbHlaFilter')?.value || '';
+        if (!v || v === '__cur') return;
+        const states = this._clbCollectionStates;
+        const drop = v === 'hla:' ? 'hla_' : v === 'hla_class2_expr' ? v : v.slice(0, v.indexOf('*') + 1);
+        for (const id of [...states.keys()]) if (id.startsWith(drop)) states.delete(id);
+        if (v !== 'hla:') states.set(v, 'include');
         this._renderCollectionPanel();
         this.renderCellLineList();
     }
@@ -49339,7 +49420,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const hotspotMuts = hotspotGene && this._mutCalls(hotspotGene);
         const collectionStates = this._clbCollectionStates;
         const collectionMem = this._collectionMembership || {};
-        const skipPrefix = kind === 'usage' ? 'lit_' : kind === 'bank' ? 'avail_' : '';
+        const skipPrefix = kind === 'usage' ? 'lit_' : kind === 'bank' ? 'avail_' : kind === 'hla' ? 'hla_' : '';
         const gridPicks = kind === 'lof' ? (this._activeOncoprintFilters || []).filter(f => f.kind !== 'lof') : undefined;
         const set = new Set();
         for (const cl of this.metadata.cellLines) {
@@ -75171,7 +75252,7 @@ document.addEventListener('DOMContentLoaded', () => {
      'ctGeneSet', 'ctLineage', 'ctSubtype', 'ctDisease', 'ctFocus',
      'hmPreset', 'hmLineage', 'hmSubtype', 'hmDisease',
      'clbTissueFilter', 'clbSubtypeFilter', 'clbOncotreeFilter', 'clbSexFilter', 'clbSortBy',
-     'clbAccessFilter', 'clbLofFilter',
+     'clbAccessFilter', 'clbLofFilter', 'clbHlaFilter',
      'clbUmapTissueFilter', 'clbUmapSubtypeFilter', 'clbUmapHighlightGene'
     ].forEach(id => window.app?._enhanceSelect(id));
 });
