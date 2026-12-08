@@ -512,6 +512,10 @@ class CorrelationExplorer {
             try { this.openCellLineBrowser(); this.openVirusRnaPanel(); } catch (e) { }
             return;
         }
+        if (h === 'hla') {
+            try { this.openCellLineBrowser(); this.openHlaPanel(); } catch (e) { }
+            return;
+        }
         // The Gene Browser: #genebrowser=KRAS for one gene, bare #gene or
         // #genebrowser for the empty page. (#gene=SYMBOL stays the Gene Effect link.)
         if (h === 'gene' || h === 'genebrowser') { this.openGeneBrowser(); return; }
@@ -976,6 +980,7 @@ class CorrelationExplorer {
             ['cellLineBrowserModal', () => 'cells'],
             ['gbModal', () => this._gbGene ? 'genebrowser=' + enc(this._gbGene) : 'genebrowser'],
             ['virModal', () => 'virus'],
+            ['hlaModal', () => 'hla'],
             ['clbWikiModal', () => this._wikiCellLineId ? 'cell=' + enc(this.getCellLineName(this._wikiCellLineId) || this._wikiCellLineId) : ''],
             ['ctwModal', () => { const g = this._ctwGroup; return g ? 'cancertype=' + [g.tissue, g.subtype, g.disease].map(v => enc(v || '')).join(';').replace(/;+$/, '') : ''; }]
         ];
@@ -1099,7 +1104,7 @@ class CorrelationExplorer {
         // The address bar follows the same pages, and the ones stacked on them.
         let queued = false;
         const sync = () => { if (queued) return; queued = true; setTimeout(() => { queued = false; this._syncUrlHash(); }, 150); };
-        for (const id of ['cellLineBrowserModal', 'gbModal', 'virModal', 'clbWikiModal', 'ctwModal']) {
+        for (const id of ['cellLineBrowserModal', 'gbModal', 'virModal', 'hlaModal', 'clbWikiModal', 'ctwModal']) {
             const m = document.getElementById(id);
             if (m) new MutationObserver(sync).observe(m, { attributes: true, attributeFilter: ['style'] });
         }
@@ -1848,7 +1853,7 @@ class CorrelationExplorer {
         // Load essential JSON files in parallel (synonyms loaded lazily on demand)
         const dfetch = (path) => fetch(this._dataUrl(path));
 
-        const [metadataRes, cellLineRes, mutationsRes, orthologsRes, translocationsRes, damagingMutRes, growthRateRes, retroRes, drugRes, clinicalFusionsRes, inferredSubtypesRes, globalSigRes, corumRes, hlaCnRes, lehmannRes, clinicalCnRes, validatedFusionsRes, functionalLossRes, curatedFusionsRes, problematicRes, virusRes, cnArtefactRes, derivativeRes, txIdentityRes, virusRnaRes, usageRes] = await Promise.all([
+        const [metadataRes, cellLineRes, mutationsRes, orthologsRes, translocationsRes, damagingMutRes, growthRateRes, retroRes, drugRes, clinicalFusionsRes, inferredSubtypesRes, globalSigRes, corumRes, hlaCnRes, lehmannRes, clinicalCnRes, validatedFusionsRes, functionalLossRes, curatedFusionsRes, problematicRes, virusRes, cnArtefactRes, derivativeRes, txIdentityRes, virusRnaRes, usageRes, hlaTypesRes] = await Promise.all([
             dfetch('web_data/metadata.json'),
             dfetch('web_data/cellLineMetadata.json'),
             dfetch('web_data/mutations.json'),
@@ -1877,7 +1882,8 @@ class CorrelationExplorer {
             dfetch('web_data/derivative_lines.json').catch(() => null),
             dfetch('web_data/transcriptome_identity.json').catch(() => null),
             dfetch('web_data/virus_rna.json').catch(() => null),
-            dfetch('web_data/cellline_usage.json').catch(() => null)
+            dfetch('web_data/cellline_usage.json').catch(() => null),
+            dfetch('web_data/hla_types.json').catch(() => null)
         ]);
 
         this.metadata = await metadataRes.json();
@@ -1975,6 +1981,12 @@ class CorrelationExplorer {
             try { this.virusRna = await virusRnaRes.json(); }
             catch (e) { this.virusRna = null; }
         }
+        // HLA alleles typed from the reads; the button stays hidden without the file.
+        if (hlaTypesRes && hlaTypesRes.ok) {
+            try { this.hlaTypes = await hlaTypesRes.json(); }
+            catch (e) { this.hlaTypes = null; }
+        }
+        { const hb = document.getElementById('clbHlaBtn'); if (hb) hb.style.display = this.hlaTypes ? '' : 'none'; }
         if (txIdentityRes && txIdentityRes.ok) {
             try { this.txIdentity = await txIdentityRes.json(); }
             catch (e) { this.txIdentity = null; }
@@ -45058,14 +45070,170 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             + this._virusRnaSources();
     }
 
+    // ---- HLA types (web_data/hla_types.json, typed from the reads) ----
+    // Per gene: the DNA call is the genotype when there is one, the RNA call
+    // otherwise; `differ` marks genes where the two sources disagree.
+    _hlaOf(id) {
+        const H = this.hlaTypes, e = H?.byCellLine?.[id];
+        if (!e) return null;
+        const genes = {};
+        for (const g of H.genes) {
+            const d = e.d?.[g] || null, r = e.r?.[g] || null;
+            if (!d && !r) continue;
+            const same = !!(d && r && d.join() === r.join());
+            genes[g] = { alleles: d || r, dna: d, rna: r, differ: !!(d && r && !same) };
+        }
+        return { genes, hasRna: !!e.r, hasDna: !!e.d };
+    }
+
+    _hlaIsClass2(g) { return g[0] === 'D'; }
+
+    // "A*02:01 / 03:01": the gene is written once.
+    _hlaFmt(g, alleles) { return alleles?.length ? `${g}*${alleles.join(' / ')}` : ''; }
+
+    // HLA-DRA expression of a cell line (log2 TPM+1), null while the mRNA
+    // matrix is not loaded or the line has no expression data.
+    _hlaClass2Expr(id) {
+        if (!this.expressionLoaded) return null;
+        if (!this._hlaClIdx) this._hlaClIdx = new Map(this.metadata.cellLines.map((c, i) => [c, i]));
+        const i = this._hlaClIdx.get(id);
+        const v = i == null ? NaN : this.getExpressionValueByGEIndex('HLA-DRA', i);
+        return isNaN(v) ? null : v;
+    }
+
+    _hlaSources() {
+        const a = (h, t) => `<a href="${h}" target="_blank" rel="noopener" style="color:#3730a3;">${t} &#8599;</a>`;
+        return `<div style="margin-top:10px; padding:7px 10px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px; font-size:11px; line-height:1.5; color:#4b5563;">`
+            + `<div style="font-weight:600; color:#3f6b25; margin-bottom:2px;">Methods and sources</div>`
+            + `Reads of the HLA region were taken from the public CCLE RNA-seq and whole-genome or whole-exome files (${a('https://github.com/broadinstitute/depmap-omics-ccle', 'depmap-omics-ccle')}; Ghandi M et al. Nature 2019;569:503-508). `
+            + `Alleles were called separately from RNA and from DNA with ${a('https://github.com/mourisl/T1K', 'T1K')} (Song L et al. Genome Res 2023;33:923-931) against the ${a('https://www.ebi.ac.uk/ipd/imgt/hla/', 'IPD-IMGT/HLA')} database, release 3.66.0 (Barker DJ et al. Nucleic Acids Res 2023;51:D1053-D1060), and are given at two-field resolution. `
+            + `Full methods and code: ${a('https://github.com/fredrikwermeling/correlate-v2/blob/main/scripts/hla_aws/METHODS.md', 'METHODS')}.</div>`;
+    }
+
+    openHlaPanel() {
+        const H = this.hlaTypes;
+        const modal = document.getElementById('hlaModal'), body = document.getElementById('hlaBody');
+        if (!modal || !body) return;
+        modal.style.display = 'flex';
+        if (!H) { body.innerHTML = this._gbDesc('HLA types not loaded.'); return; }
+        const g = this._hlaGene && H.genes.includes(this._hlaGene) ? this._hlaGene : H.genes[0];
+        const class2 = this._hlaIsClass2(g);
+        // Class II is judged against HLA-DRA expression, which needs the mRNA matrix.
+        if (class2 && !this.expressionLoaded && !this._hlaExprAsked) {
+            this._hlaExprAsked = true;
+            this._loadExpressionDataOnce?.().then(() => { if (getComputedStyle(modal).display !== 'none') this.openHlaPanel(); });
+        }
+        const total = this.metadata.cellLines.length;
+        const listed = this._clbVisibleCellLines || [];
+        const narrowed = listed.length > 0 && listed.length < total;
+        const onlyListed = !!this._hlaOnlyListed && narrowed;
+        const exprOnly = class2 && !!this._hlaExprOnly && this.expressionLoaded;
+        const typed = (onlyListed ? listed : this.metadata.cellLines).filter(id => H.byCellLine[id]);
+        const expressed = (id) => { const v = this._hlaClass2Expr(id); return v != null && v >= 3; };
+        const rows = new Map();
+        let nGene = 0;
+        for (const id of typed) {
+            const x = this._hlaOf(id)?.genes?.[g];
+            if (!x || (exprOnly && !expressed(id))) continue;
+            nGene++;
+            for (const al of x.alleles) (rows.get(al) || rows.set(al, []).get(al)).push(id);
+        }
+        this._hlaRows = rows;
+        const link = (id) => {
+            const x = this._hlaOf(id).genes[g];
+            const dim = class2 && this.expressionLoaded && !expressed(id);
+            const why = `${this._hlaFmt(g, x.alleles)}${x.alleles.length === 1 ? ' (one allele found)' : ''}, from ${x.dna && x.rna ? (x.differ ? 'DNA; RNA gives ' + this._hlaFmt(g, x.rna) : 'RNA and DNA') : x.dna ? 'DNA' : 'RNA'}${dim ? '. Class II is not expressed in this cell line' : ''}. Click to open its Wiki`;
+            return `<a href="#" class="gb-cl" data-hla-cl="${this.esc(id)}" data-hover-cl="${this.esc(id)}" data-hover-why="${this.esc(why)}"${dim ? ' style="color:#9ca3af;"' : ''}>${this.esc(this.getCellLineName(id) || id)}</a>`;
+        };
+        const table = [...rows.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([al, ids]) => [
+            `<a href="#" data-hla-open="${this.esc(al)}" title="List ${ids.length === 1 ? 'this cell line' : `these ${ids.length} cell lines`} in the Cell Line Browser" style="color:#3730a3; white-space:nowrap;"><b>${this.esc(g)}*${this.esc(al)}</b></a>`,
+            `<a href="#" data-hla-open="${this.esc(al)}" style="color:#3730a3;"><b>${ids.length}</b></a> <span class="gb-m">${nGene ? Math.round(100 * ids.length / nGene) : 0}%</span>`,
+            ids.slice(0, 40).map(link).join(', ') + (ids.length > 40 ? ` <span class="gb-m">and ${ids.length - 40} more</span>` : '')]);
+        const tab = (x) => `<button type="button" data-hla-gene="${x}" class="btn btn-sm ${x === g ? 'btn-primary' : 'btn-outline'}" style="font-size:11px; padding:3px 10px;">${x}</button>`;
+        const c1 = H.genes.filter(x => !this._hlaIsClass2(x)), c2 = H.genes.filter(x => this._hlaIsClass2(x));
+        const check = (attr, on, txt) => `<label class="gb-m" style="display:inline-flex; gap:5px; align-items:center; font-size:11px; margin:0 14px 6px 0;"><input type="checkbox" ${attr} ${on ? 'checked' : ''}> ${txt}</label>`;
+        body.innerHTML = this._gbDesc(`HLA alleles of the cell lines, typed from the sequencing reads of the HLA region. ${Object.keys(H.byCellLine).length.toLocaleString()} of the ${total.toLocaleString()} cell lines have public reads (RNA for ${H.nRna.toLocaleString()}, DNA for ${H.nDna.toLocaleString()}); the others could not be typed.`)
+            + `<ul class="gb-desc" style="margin:0 0 8px; padding-left:18px;">`
+            + `<li>The alleles listed are the ones found in DNA when the cell line has DNA reads, otherwise the ones found in RNA.</li>`
+            + `<li>A cell line with <b>one</b> allele of a gene is either homozygous or has lost one copy; the typing cannot tell these apart.</li>`
+            + `<li><b>Class II</b> alleles matter only where class II is expressed. Cell lines that do not express it (HLA-DRA below 3 log2 TPM+1) are shown in gray.</li>`
+            + `</ul>`
+            + this._gbDesc(`Click an allele or a count to list those cell lines in the Cell Line Browser. Click a cell line for its Wiki; hover it for its type.`)
+            + `<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px;"><span class="gb-m" style="font-size:11px;">Class I</span>${c1.map(tab).join('')}<span class="gb-m" style="font-size:11px; margin-left:10px;">Class II</span>${c2.map(tab).join('')}</div>`
+            + `<div style="min-height:22px;">`
+            + (narrowed ? check('data-hla-listed', onlyListed, `Only the ${listed.length.toLocaleString()} cell lines now listed in the browser`) : '')
+            + (class2 ? (this.expressionLoaded ? check('data-hla-expr', exprOnly, 'Only cell lines that express class II') : `<span class="gb-m" style="font-size:11px;">Loading expression data...</span>`) : '')
+            + `</div>`
+            + `<div class="gb-verdict"><b>${rows.size}</b> different HLA-${this.esc(g)} alleles in <b>${nGene.toLocaleString()}</b> typed cell lines${exprOnly ? ' that express class II' : ''}.</div>`
+            + (table.length ? this._gbTable(['Allele', 'Cell lines', 'Carried by'], table).replace('gb-table"', 'gb-table gb-table-left"') : '<div class="gb-empty">No typed cell line here.</div>')
+            + this._hlaSources();
+    }
+
+    _hlaWire() {
+        const hb = document.getElementById('clbHlaBtn');
+        if (hb) { hb.style.display = this.hlaTypes ? '' : 'none'; hb.addEventListener('click', () => { const m = document.getElementById('hlaModal'); if (m) m.scrollTop = 0; this.openHlaPanel(); }); }
+        const hm = document.getElementById('hlaModal');
+        document.getElementById('hlaCloseBtn')?.addEventListener('click', () => { if (hm) hm.style.display = 'none'; });
+        hm?.addEventListener('click', (e) => {
+            const t = e.target.closest('[data-hla-gene]');
+            if (t) { this._hlaGene = t.dataset.hlaGene; this.openHlaPanel(); return; }
+            const o = e.target.closest('[data-hla-open]');
+            if (o) {
+                e.preventDefault();
+                const al = o.dataset.hlaOpen, g = this._hlaGene || this.hlaTypes.genes[0], cells = this._hlaRows?.get(al) || [];
+                if (cells.length) this._clbListCellLines(cells, `${cells.length} cell line${cells.length === 1 ? '' : 's'} with HLA-${g}*${al}`, 'hlaModal');
+                return;
+            }
+            const a = e.target.closest('[data-hla-cl]');
+            if (!a) return;
+            e.preventDefault();
+            this.hideCellLineTooltip?.();
+            this.openCellLineWiki(a.dataset.hlaCl).then(() => { const w = document.getElementById('clbWikiModal'); if (w) w.style.zIndex = '1375'; });
+        });
+        hm?.addEventListener('change', (e) => {
+            if (e.target.matches('[data-hla-listed]')) this._hlaOnlyListed = e.target.checked;
+            else if (e.target.matches('[data-hla-expr]')) this._hlaExprOnly = e.target.checked;
+            else return;
+            this.openHlaPanel();
+        });
+    }
+
+    // HLA section of the cell line Wiki; '' when there is no HLA data file.
+    _hlaWikiHtml(cellLineId) {
+        const H = this.hlaTypes;
+        if (!H) return '';
+        const x = this._hlaOf(cellLineId);
+        if (!x) return `<div style="padding:8px 10px; background:#f3f4f6; border-left:3px solid #9ca3af; font-size:11px; color:#4b5563;"><b>Not typed.</b> This cell line has no public read file in the CCLE collection, so its HLA alleles could not be determined.</div>` + this._hlaSources();
+        const dra = this._hlaClass2Expr(cellLineId);
+        const rows = H.genes.filter(g => x.genes[g]).map(g => {
+            const v = x.genes[g];
+            const note = v.differ ? `RNA gives ${this.esc(this._hlaFmt(g, v.rna))}` : v.alleles.length === 1 ? 'one allele found' : '';
+            return [`<b>HLA-${g}</b>`, this.esc(this._hlaFmt(g, v.alleles)), v.dna && v.rna ? (v.differ ? 'DNA' : 'RNA and DNA') : v.dna ? 'DNA' : 'RNA', note ? `<span class="gb-m">${note}</span>` : ''];
+        });
+        const c2 = dra == null ? '' : dra >= 3
+            ? `<div style="margin-top:8px; font-size:11px; color:#4b5563;">Class II is expressed in this cell line (HLA-DRA ${dra.toFixed(1)} log2 TPM+1).</div>`
+            : `<div style="margin-top:8px; padding:8px 10px; background:#f3f4f6; border-left:3px solid #9ca3af; font-size:11px; color:#4b5563;"><b>Class II is not expressed</b> at baseline (HLA-DRA ${dra.toFixed(1)} log2 TPM+1), so the class II alleles below describe the genotype only.</div>`;
+        return `<p style="margin:0 0 8px; font-size:11px; color:#6b7280;">HLA alleles typed from this cell line's public CCLE reads of the HLA region${x.hasRna && x.hasDna ? ', from RNA and from DNA' : x.hasDna ? ', from DNA (no RNA file)' : ', from RNA (no DNA file)'}. The DNA call is shown when there is one. One allele means the cell line is homozygous or has lost one copy.</p>`
+            + c2
+            + this._gbTable(['Gene', 'Alleles', 'Found in', ''], rows).replace('gb-table"', 'gb-table gb-table-left"')
+            + this._hlaSources();
+    }
+
     // Lists one virus's cell lines in the Cell Line Browser through its
     // pasted-list filter, so the narrowing is visible and editable there.
     _virOpenInBrowser(key, what) {
         const rec = this._virRecBy?.get(key) || new Set();
         const cells = (this._virRows?.get(key) || []).filter(([id, x]) => (x.level === 'low' && !rec.has(id)) === (what === 'low')).map(([id]) => id);
         if (!cells.length) return;
-        const vm = document.getElementById('virModal');
-        if (vm) vm.style.display = 'none';
+        const label = `${cells.length} cell line${cells.length === 1 ? '' : 's'} with ${what === 'low' ? 'low-level ' : ''}${this._virusRnaLabel(key)} RNA`;
+        this._clbListCellLines(cells, label, 'virModal');
+    }
+
+    // Lists a set of cell lines in the Cell Line Browser through its
+    // pasted-list filter, closing the panel the request came from.
+    _clbListCellLines(cells, label, fromModalId) {
+        const from = fromModalId && document.getElementById(fromModalId);
+        if (from) from.style.display = 'none';
         const clb = document.getElementById('cellLineBrowserModal');
         if (!clb || getComputedStyle(clb).display === 'none') this.openCellLineBrowser();
         const box = document.getElementById('customCellLineFilterCLB');
@@ -45073,7 +45241,6 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         this._customCellLineFilterCLB = new Set(cells);
         const countEl = document.getElementById('customCLFilterCountCLB');
         if (countEl) countEl.textContent = `(${cells.length})`;
-        const label = `${cells.length} cell line${cells.length === 1 ? '' : 's'} with ${what === 'low' ? 'low-level ' : ''}${this._virusRnaLabel(key)} RNA`;
         this._clbCustomCLStatus(label);
         this.renderCellLineList();
         const shown = (this._clbVisibleCellLines || []).length;
@@ -48502,6 +48669,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         this._ctwWire();
         document.getElementById('clbCancerWikiBtn')?.addEventListener('click', () => this.openCancerTypeWiki());
         document.getElementById('clbVirusBtn')?.addEventListener('click', () => this.openVirusRnaPanel());
+        this._hlaWire();
         this._initSectionNav();
         this._addCopyLinkButtons();
         {
@@ -51329,6 +51497,17 @@ Caveat: this measures element transcription, not new genomic insertions. 669 of 
                 top += `<div class="clb-stat-row"><span class="clb-stat-label">Retroelement signal${retroHelpSpan}</span>`
                      + `<span class="clb-stat-value">${re.t.toFixed(1)} CPM`
                      + `<span style="color:#9ca3af; font-weight:400;"> (${re.a} active, ${band})</span></span></div>`;
+            }
+        }
+        // HLA type, only when the cell line was typed.
+        {
+            const hx = this._hlaOf(cellLineId);
+            if (hx) {
+                const line = (gs) => gs.filter(g => hx.genes[g]).map(g => this.esc(this._hlaFmt(g, hx.genes[g].alleles))).join(' &middot; ');
+                const G = this.hlaTypes.genes, c1 = line(G.filter(g => !this._hlaIsClass2(g))), c2 = line(G.filter(g => this._hlaIsClass2(g)));
+                const dra = this._hlaClass2Expr(cellLineId), off = dra != null && dra < 3;
+                if (c1) top += `<div class="clb-stat-row"><span class="clb-stat-label">HLA class I</span><span class="clb-stat-value">${c1}</span></div>`;
+                if (c2) top += `<div class="clb-stat-row"><span class="clb-stat-label">HLA class II</span><span class="clb-stat-value"${off ? ' style="color:#9ca3af; font-weight:400;"' : ''}>${c2}${off ? ' (not expressed)' : ''}</span></div>`;
             }
         }
 
@@ -59027,6 +59206,9 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             section('Viral RNA <span style="font-size:11px; color:#6b7280;">, virus and mycoplasma reads in the RNA-seq data</span>',
                 this._virusRnaWikiHtml(cellLineId),
                 'Computed for Correlate from the public CCLE RNA-seq alignments: reads unmapped to the human genome, matched by 25-mers to 18 RefSeq virus genomes and Mycoplasma hyorhinis. Virus-transformation records: Cellosaurus.'),
+            ...(this.hlaTypes ? [section('HLA type <span style="font-size:11px; color:#6b7280;">, class I and class II alleles</span>',
+                this._hlaWikiHtml(cellLineId),
+                'Typed for Correlate from the public CCLE reads of the HLA region (RNA-seq and WGS / WES) with T1K against IPD-IMGT/HLA 3.66.0.')] : []),
             section('Retroelement signal <span style="font-size:11px; color:#6b7280;">, LINE-1 / HERV-K / SVA transcription and ADAR1 dependency</span>',
                 retroWikiHtml,
                 'Computed for Correlate from public CCLE hg19 RNA-seq alignments: 750 full-length intergenic LINE-1 / HERV-K / SVA loci, uniquely mapped reads (MAPQ &ge; 20), counts per million.'),
