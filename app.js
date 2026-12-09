@@ -46951,6 +46951,14 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const opts = [...select.options];
             panel = document.createElement('div');
             panel.className = 'select-proxy-panel';
+            // A line at the top of the list saying what the menu holds.
+            if (select.dataset.menuNote) {
+                const note = document.createElement('div');
+                note.className = 'select-proxy-note';
+                note.textContent = select.dataset.menuNote;
+                note.style.cssText = 'font-size:11px; line-height:1.35; color:#4b5563; background:#f9fafb; border-bottom:1px solid #e5e7eb; padding:6px 8px; width:0; min-width:100%; box-sizing:border-box; white-space:normal; cursor:default;';
+                panel.appendChild(note);
+            }
             const needsFilter = opts.length > 12 || select.dataset.alwaysFilter === '1';
             if (needsFilter) {
                 const f = document.createElement('input');
@@ -49285,27 +49293,27 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         };
     }
 
-    _clbLofPick() {
-        return Object.entries(this._oncoprintFilters || {}).find(([g, v]) => / function$/.test(g) && v && v !== 'none') || null;
+    _clbLofPicks() {
+        return Object.entries(this._oncoprintFilters || {}).filter(([g, v]) => / function$/.test(g) && v && v !== 'none');
     }
 
     _syncClbAccessMenus() {
         const mem = this._collectionMembership || {};
         const opt = (v, t, cur) => `<option value="${this.esc(v)}"${v === cur ? ' selected' : ''}>${this.esc(t)}</option>`;
         // One menu for both kinds. It shows the picks made, or a prompt; a
-        // pick replaces the one of its own kind and leaves the other.
+        // pick is added to the others, and picking it again removes it.
         const asel = document.getElementById('clbAccessFilter');
         if (asel) {
             const picks = [];
             const groups = Object.values(this._CLB_ACCESS_MENUS()).map(m => {
                 const cohort = this._clbCohortExcluding(m.kind);
-                const cur = m.ids.find(id => this._clbCollectionStates.get(id) === 'include') || '';
-                if (cur) picks.push(this._getCollectionLabel(cur));
+                const cur = m.ids.filter(id => this._clbCollectionStates.get(id) === 'include');
+                picks.push(...cur.map(id => this._getCollectionLabel(id)));
                 return `<optgroup label="${m.head}">` + opt(`${m.kind}:`, `${m.any} (n=${cohort.size})`, null) + m.ids.map(id => {
                     let n = 0;
                     const set = mem[id];
                     if (set) for (const cl of cohort) if (set.has(cl)) n++;
-                    return opt(id, `${id === cur ? '\u2713 ' : ''}${this._getCollectionLabel(id)} (n=${n})`, null);
+                    return opt(id, `${cur.includes(id) ? '\u2713 ' : ''}${this._getCollectionLabel(id)} (n=${n})`, null);
                 }).join('') + '</optgroup>';
             }).join('');
             asel.innerHTML = (picks.length
@@ -49341,18 +49349,21 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const fd = this.functionalLoss?.geneData;
         if (lsel && fd) {
             const cohort = this._clbCohortExcluding('lof');
-            const pick = this._clbLofPick();
-            const cur = pick ? `${pick[0].replace(/ function$/, '')}|${this._gridStateIsWT(pick[1]) ? 'wt' : 'lost'}` : '';
+            const cur = this._clbLofPicks().map(([g, s]) => `${g.replace(/ function$/, '')}|${this._gridStateIsWT(s) ? 'wt' : 'lost'}`);
+            const mark = (v) => cur.includes(v) ? '\u2713 ' : '';
             const genes = Object.keys(fd).map(g => {
                 const m = fd[g].mutations || {};
                 let n = 0;
                 for (const cl of cohort) if (m[cl] >= 1) n++;
                 return { g, n };
             }).sort((a, b) => b.n - a.n);
-            lsel.innerHTML = opt('', 'Functional loss...', cur)
-                + `<optgroup label="Function lost">${genes.map(x => opt(`${x.g}|lost`, `${x.g} lost (n=${x.n})`, cur)).join('')}</optgroup>`
-                + `<optgroup label="Function intact">${genes.map(x => opt(`${x.g}|wt`, `${x.g} intact (n=${cohort.size - x.n})`, cur)).join('')}</optgroup>`;
-            lsel.value = cur;
+            lsel.innerHTML = (cur.length
+                ? `<option value="__cur" hidden selected>${this.esc(cur.map(v => v.replace('|lost', ' lost').replace('|wt', ' intact')).join(' + '))}</option>`
+                : '<option value="" hidden selected>Functional loss...</option>')
+                + `<optgroup label="All">${opt('lof:', `Any (n=${cohort.size})`, null)}</optgroup>`
+                + `<optgroup label="Function lost">${genes.map(x => opt(`${x.g}|lost`, `${mark(`${x.g}|lost`)}${x.g} lost (n=${x.n})`, null)).join('')}</optgroup>`
+                + `<optgroup label="Function intact">${genes.map(x => opt(`${x.g}|wt`, `${mark(`${x.g}|wt`)}${x.g} intact (n=${cohort.size - x.n})`, null)).join('')}</optgroup>`;
+            lsel.value = cur.length ? '__cur' : '';
         }
     }
 
@@ -49363,8 +49374,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const clear = /:$/.test(v);
         const m = menus.find(x => clear ? x.kind === v.slice(0, -1) : x.ids.includes(v));
         if (!m) return;
-        for (const id of m.ids) if (this._clbCollectionStates.get(id) === 'include') this._clbCollectionStates.delete(id);
-        if (!clear) this._clbCollectionStates.set(v, 'include');
+        if (clear) { for (const id of m.ids) if (this._clbCollectionStates.get(id) === 'include') this._clbCollectionStates.delete(id); }
+        else if (this._clbCollectionStates.get(v) === 'include') this._clbCollectionStates.delete(v);
+        else this._clbCollectionStates.set(v, 'include');
         this._renderCollectionPanel();
         this.renderCellLineList();
     }
@@ -49382,19 +49394,22 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         this.renderCellLineList();
     }
 
-    // The menu replaces the pick it shows; other functional loss picks made
-    // in the grid stay.
+    // A pick is added to the functional loss picks already made (here or in
+    // the grid); picking the same one again removes it, and the other side of
+    // a gene replaces it.
     _onClbLofMenu() {
         const v = document.getElementById('clbLofFilter')?.value || '';
+        if (!v || v === '__cur') return;
         if (!this._oncoprintFilters) this._oncoprintFilters = {};
         if (!this._oncoprintFilterKinds) this._oncoprintFilterKinds = {};
-        const pick = this._clbLofPick();
-        if (pick) delete this._oncoprintFilters[pick[0]];
-        if (v) {
+        if (v === 'lof:') { for (const [k] of this._clbLofPicks()) delete this._oncoprintFilters[k]; }
+        else {
             const [g, side] = v.split('|');
             const key = `${g} function`;
-            this._oncoprintFilters[key] = side === 'wt' ? 'wt' : 'mut';
-            this._oncoprintFilterKinds[key] = 'lof';
+            const cur = this._oncoprintFilters[key];
+            const same = cur && cur !== 'none' && this._gridStateIsWT(cur) === (side === 'wt');
+            if (same) delete this._oncoprintFilters[key];
+            else { this._oncoprintFilters[key] = side === 'wt' ? 'wt' : 'mut'; this._oncoprintFilterKinds[key] = 'lof'; }
         }
         this._oncoprintContext = 'clb';
         this._oncoprintSyncFilters();
@@ -49438,16 +49453,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 const lin = this.getCellLineLineage(cl).toLowerCase();
                 if (!name.includes(search) && !lin.includes(search) && !cl.toLowerCase().includes(search)) continue;
             }
-            if (collectionStates && collectionStates.size > 0) {
-                let ok = true;
-                for (const [id, state] of collectionStates) {
-                    if (skipPrefix && id.startsWith(skipPrefix)) continue;
-                    const inSet = collectionMem[id]?.has(cl);
-                    if (state === 'include' && !inSet) { ok = false; break; }
-                    if (state === 'exclude' && inSet) { ok = false; break; }
-                }
-                if (!ok) continue;
-            }
+            if (collectionStates && collectionStates.size > 0 && !this._clbPassesCollections(cl, skipPrefix)) continue;
             set.add(cl);
         }
         return set;
@@ -49642,16 +49648,24 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // Quick-filter (collection) membership: in every "include" set and in no
     // "exclude" set. Shared by the list and by the disease menu's counts, which
     // have to agree about what is on screen.
-    _clbPassesCollections(cl) {
+    // Included literature-use picks are alternatives of each other, and so
+    // are included cell-bank picks: one cell line has one literature class,
+    // and "ATCC or DSMZ" is what picking two banks means.
+    _clbPassesCollections(cl, skipPrefix = null) {
         const states = this._clbCollectionStates;
         if (!states || !states.size) return true;
         const mem = this._collectionMembership || {};
+        const alt = (this._clbAltGroups ||= Object.values(this._CLB_ACCESS_MENUS()).map(m => new Set(m.ids)));
+        const hit = alt.map(() => null);
         for (const [id, state] of states) {
-            const inSet = mem[id]?.has(cl);
-            if (state === 'include' && !inSet) return false;
-            if (state === 'exclude' && inSet) return false;
+            if (skipPrefix && id.startsWith(skipPrefix)) continue;
+            const inSet = !!mem[id]?.has(cl);
+            if (state === 'exclude') { if (inSet) return false; continue; }
+            if (state !== 'include') continue;
+            const g = alt.findIndex(s => s.has(id));
+            if (g < 0) { if (!inSet) return false; } else hit[g] = hit[g] || inSet;
         }
-        return true;
+        return !hit.includes(false);
     }
 
     _clbBaseFilteredLines(opts = {}) {
@@ -50987,14 +51001,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const cnPass = (cl) => { const has = this._cellLinePassesCnFilter(cl, cnFilterValue); return cnLvl === 'wt' ? !has : has; };
         const collectionStates = this._clbCollectionStates;
         const collectionMem = this._collectionMembership || {};
-        const passesCollections = (cl) => {
-            for (const [id, state] of collectionStates) {
-                const inSet = collectionMem[id]?.has(cl);
-                if (state === 'include' && !inSet) return false;
-                if (state === 'exclude' && inSet) return false;
-            }
-            return true;
-        };
+        const passesCollections = (cl) => this._clbPassesCollections(cl);
         const allCls = this.metadata.cellLines;
 
         // Counts shown in each dropdown are computed against the OTHER

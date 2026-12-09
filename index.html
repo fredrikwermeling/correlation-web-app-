@@ -434,7 +434,10 @@
         .umap-chip.is-on { background:#eaf4e1; border-color:#5d9239; color:#14532d; font-weight:600; }
         .umap-chip i { width:9px; height:9px; border-radius:50%; border:1px solid rgba(0,0,0,0.25); flex:none; }
         .umap-chip span { color:#6b7280; font-weight:400; }
-        .select-proxy-label.is-prompt { color: #9ca3af; }
+        /* A prompt in a menu and the placeholder of a text box are the same thing
+           to the reader, so they share one gray. */
+        .select-proxy-label.is-prompt { color: #757575; }
+        input::placeholder, textarea::placeholder { color: #757575; opacity: 1; }
         /* Section menu in the sticky header of the Gene Browser and the Wikis. */
         .sec-nav { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; min-width: 0; }
         .sec-nav button {
@@ -5583,7 +5586,7 @@
             <li><b>Search</b>: type part of a name and pick from the suggestions.</li>
             <li><b>Tissue, subtype, disease</b>: three levels of the same choice, from broad to exact. Each menu only offers what the others leave, and shows how many cell lines it would give (n=).</li>
             <li><b>Sex</b>: as recorded for the patient, or as read from gene expression.</li>
-            <li><b>Hotspot gene, Fusion, Amp / deletion, Functional loss</b>: keep the cell lines that carry that alteration. Start typing a gene and pick from the list.</li>
+            <li><b>Hotspot gene, Fusion, Amplification / deletion, Functional loss</b>: keep the cell lines that carry that alteration. Start typing a gene and pick from the list.</li>
             <li><b>Grid button</b> (&#9638;) beside each of those boxes: shows the alterations across the cell lines in the list, one column per cell line. Click the green box next to a gene to keep the cell lines that carry it, the red box to leave them out. Several genes can be combined.</li>
             <li><b>Literature use / cell bank</b>: how often a cell line appears in papers, and which cell banks sell it.</li>
             <li><b>Quick filters</b>: ready-made groups to keep or leave out, for example cell lines with a known identity problem.</li>
@@ -5602,7 +5605,7 @@
             <li><b>Inspect selected vs rest</b>: which genes differ between your cell lines and the others, for gene effect (the result of knocking a gene out with CRISPR) and for expression. You choose what "the others" are in the popout.</li>
             <li><b>Compare two groups</b>: the same comparison between two groups you define.</li>
             <li><b>PCA / UMAP</b>: a map of the cell lines where similar ones sit together, with clusters, literature use and a table of what stands out in each group.</li>
-            <li><b>Send to another view</b>: carries your cell lines into the other tools of the app.</li>
+            <li><b>Send selection to another view</b>: carries your cell lines into the other tools of the app.</li>
           </ul>
 
           <p style="margin-top:14px; color:#6b7280;">The sections below explain how things are measured. Open the ones you need.</p>
@@ -5731,21 +5734,21 @@
               </div>
               <div id="clbCnFilterWrap" class="clb-pair">
                 <div class="clb-anchor">
-                  <input type="text" id="clbCnFilter" placeholder="Amp / deletion..." title="Keep cell lines carrying this focal amplification (&#9650;) or deletion (&#9660;). Click the chip below to invert it." autocomplete="off" style="width:168px;">
+                  <input type="text" id="clbCnFilter" placeholder="Amplification / deletion..." title="Keep cell lines carrying this focal amplification (&#9650;) or deletion (&#9660;). Click the chip below to invert it." autocomplete="off" style="width:168px;">
                   <div id="clbCnDropdown" class="clb-dropdown" style="min-width:300px;"></div>
                 </div>
                 <button id="clbGridCnBtn" class="btn btn-outline btn-sm clb-icon-btn" type="button" title="Copy-number grid for the cell lines currently shown">&#9638;</button>
                 <select id="clbCnLevel" style="display:none;"><option value="altered" selected>With event</option><option value="wt">Only WT</option></select>
               </div>
               <div id="clbLofFilterWrap" class="clb-pair">
-                <select id="clbLofFilter" style="width:150px;" title="Keep cell lines where a tumor suppressor is functionally lost (deep deletion, loss-of-function mutation or silenced expression), or intact"><option value="">Functional loss...</option></select>
+                <select id="clbLofFilter" style="width:150px;" data-menu-note="Functional loss: a tumor suppressor that no longer works in the cell line, through a deep deletion, a loss-of-function mutation or silenced expression (DepMap call). Pick several to combine them; pick one again to remove it." title="Keep cell lines where a tumor suppressor is functionally lost (deep deletion, loss-of-function mutation or silenced expression), or intact. Several picks can be active."><option value="">Functional loss...</option></select>
                 <button id="clbGridLofBtn" class="btn btn-outline btn-sm clb-icon-btn" type="button" title="Functional loss grid for the cell lines currently shown, click a gene to require it lost or intact">&#9638;</button>
               </div>
 
               <span class="clb-break"></span>
-              <select id="clbAccessFilter" style="width:250px;" title="Filter by how often a cell line appears in papers (Europe PMC), or by which cell bank sells it (Cellosaurus). One pick of each kind can be active."><option value="">Literature use / cell bank...</option></select>
+              <select id="clbAccessFilter" style="width:190px;" data-menu-note="Pick several: a cell line is kept when it matches any of the picks of one kind (for example ATCC or DSMZ). Pick one again to remove it." title="Filter by how often a cell line appears in papers (Europe PMC), or by which cell bank sells it (Cellosaurus). Several picks can be active."><option value="">Literature use / cell bank...</option></select>
               <div id="clbHlaFilterWrap" class="clb-pair">
-                <select id="clbHlaFilter" data-filter-placeholder="Search, for example DRB1*04:01 or drb10401" style="width:140px;" title="Keep cell lines that carry an HLA allele, or that express class II. One allele per gene can be active."><option value="">HLA type...</option></select>
+                <select id="clbHlaFilter" data-filter-placeholder="Search, for example DRB1*04:01 or drb10401" style="width:168px;" title="Keep cell lines that carry an HLA allele, or that express class II. One allele per gene can be active."><option value="">HLA type...</option></select>
                 <button id="clbHlaBtn" class="btn btn-outline btn-sm clb-icon-btn" type="button" title="HLA overview: every allele of a gene with the cell lines that carry it, and combinations of alleles to keep or leave out">&#9638;</button>
               </div>
               <span class="clb-sep"></span>
@@ -5789,7 +5792,7 @@
               <span class="clb-sep"></span>
             <button id="clbUmapOpenBtn" class="btn btn-outline btn-sm" title="Open PCA / UMAP of the cell lines in a large window: lasso selection, gates, loadings">PCA / UMAP</button>
               <span class="clb-sep"></span>
-              <button id="clbSendToBtn" class="btn btn-outline btn-sm" style="color:#5d9239; border-color:#6ba544;" title="Carry these cell lines over to another view: highlight them on a chart, or narrow that view to them.">Send to another view</button>
+              <button id="clbSendToBtn" class="btn btn-outline btn-sm" style="color:#5d9239; border-color:#6ba544;" title="Carry these cell lines over to another view: highlight them on a chart, or narrow that view to them.">Send selection to another view</button>
 
               <!-- Two named groups (gates), filled from the ticks. Opened by
                    Compare two groups, and whenever a gate holds cell lines.
@@ -6371,7 +6374,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_96"></script>
+    <script src="app.js?v=v92_97"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
