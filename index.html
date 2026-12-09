@@ -1392,6 +1392,9 @@
             vertical-align: top;
         }
         .filter-input-wrap > input { width: 100% !important; box-sizing: border-box; }
+        /* A menu that sits where a filter text box would: same width, same white ground. */
+        .filter-input-wrap > .select-proxy { width: 100% !important; }
+        .filter-input-wrap > .select-proxy > .select-proxy-btn { background: #fff; }
         .filter-input-wrap + .clb-icon-btn,
         .filter-input-wrap ~ .clb-icon-btn { vertical-align: top; margin-left: 4px; }
 
@@ -2054,7 +2057,10 @@
             font-size: 12px;
             border-radius: 4px;
         }
-        .clb-toolbar input[type="text"] { padding: 0 8px; border: 1px solid var(--gray-200); }
+        /* A text box and a menu in the same row are one kind of control to the
+           reader: same font, same text color, same left edge of the text. */
+        .clb-toolbar input[type="text"] { padding: 0 8px; border: 1px solid var(--gray-200); font-family: inherit; color: inherit; }
+        .clb-toolbar .select-proxy-btn { padding-left: 8px !important; }
         .clb-toolbar select { padding: 0 6px; border: 1px solid var(--gray-200); }
         .clb-toolbar .btn-sm { padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
         .clb-icon-btn {
@@ -4215,7 +4221,6 @@
                                     <button type="button" class="btn btn-sm btn-outline" data-color-by="subtype" title="Color by subtype (the 8 largest at first; Groups picks others)">Subtype</button>
                                     <button type="button" class="btn btn-sm btn-outline" data-color-by="disease" title="Color by disease (the 8 largest at first; Groups picks others)">Disease</button>
                                     <button type="button" class="btn btn-sm btn-outline" data-color-by="medium" title="Color by culture medium">Medium</button>
-                                    <button type="button" class="btn btn-sm btn-outline" data-color-by="lof" title="Color by whether a tumor suppressor is functionally lost in the cell line">Functional loss</button>
                                     <button type="button" class="btn btn-sm btn-outline" data-color-by="gene" title="Color each point by a gene's gene effect, mRNA expression or copy number in that cell line">Gene</button>
                                 </div>
                                 <select id="colorByCategory" class="form-control" style="display:none;">
@@ -4226,16 +4231,14 @@
                                     <option value="medium">By culture medium</option>
                                     <option value="gene">By a gene</option>
                                 </select>
-                                <span id="colorByLofRow" style="display:none; align-items:center; gap:4px;">
-                                    <select id="colorByLofGene" class="form-control" data-menu-note="Functional loss: a tumor suppressor that no longer works in the cell line, through a deep deletion, a loss-of-function mutation or silenced expression (DepMap call)." style="width:170px; font-size:11px; padding:2px 6px;" title="The tumor suppressor to color by: lost or intact in each cell line"><option value="">Tumor suppressor...</option></select>
-                                </span>
                                 <!-- Color by a gene: a continuous scale, its own key beside the plot. -->
                                 <span id="colorByGeneRow" style="display:none; align-items:center; gap:4px;">
                                     <input type="text" id="colorByGene" class="form-control" placeholder="Gene" autocomplete="off" style="width:90px; font-size:11px; padding:2px 6px;">
-                                    <select id="colorByGeneType" class="form-control" style="width:auto; font-size:10px; padding:1px 3px;" title="What to color by: gene effect (CRISPR), mRNA expression or copy number">
+                                    <select id="colorByGeneType" class="form-control" style="width:auto; font-size:10px; padding:1px 3px;" title="What to color by: gene effect (CRISPR), mRNA expression, copy number, or functional loss of a tumor suppressor (lost or intact)">
                                         <option value="expr">mRNA</option>
                                         <option value="ge">GE</option>
                                         <option value="cn">CN</option>
+                                        <option value="lof">Functional loss</option>
                                     </select>
                                     <button type="button" id="colorByGeneSuggestBtn" class="btn btn-outline btn-sm" aria-pressed="false" style="font-size:10px; padding:2px 8px; min-width:56px;" title="Show or hide a ranking of the genes whose values best follow the trend of the plotted cell lines">Suggest</button>
                                 </span>
@@ -4303,9 +4306,8 @@
                                 <option value="1+2" selected>Mutated (1+2)</option><option value="1">Only 1 mut</option><option value="2">Only 2 mut</option><option value="0">Only WT (0)</option>
                             </select>
 <button id="scatterGridHotspotBtn" class="btn btn-outline btn-sm clb-icon-btn" type="button" title="Mutation grid for the cell lines shown, click a gene to require it mutated or wild-type">&#9638;</button>
-                            <div id="scatterLofRow" style="display:flex; align-items:center; gap:4px; margin-top:5px;">
-                                <select id="scatterLofFilter" class="form-control" data-menu-note="Functional loss: a tumor suppressor that no longer works in the cell line, through a deep deletion, a loss-of-function mutation or silenced expression (DepMap call). Pick several to combine them; pick one again to remove it." style="flex:1; min-width:0; font-size:10px; padding:2px 4px;" title="Keep cell lines where a tumor suppressor is functionally lost, or intact. Several picks can be active."><option value="">Functional loss...</option></select>
-                                <button id="scatterGridLofBtn" class="btn btn-outline btn-sm clb-icon-btn" type="button" title="Functional loss grid for the cell lines shown, click a gene to require it lost or intact">&#9638;</button>
+                            <div id="scatterLofRow" style="margin-top:5px;">
+                                <div class="filter-input-wrap" style="position:relative;"><select id="scatterLofFilter" class="form-control" data-menu-note="Functional loss: a tumor suppressor that no longer works in the cell line, through a deep deletion, a loss-of-function mutation or silenced expression (DepMap call). Pick several to combine them; pick one again to remove it." style="width:100%; font-size:10px; padding:2px 4px;" title="Keep cell lines where a tumor suppressor is functionally lost, or intact. Several picks can be active."><option value="">Functional loss...</option></select></div><button id="scatterGridLofBtn" class="btn btn-outline btn-sm clb-icon-btn" type="button" title="Functional loss grid for the cell lines shown, click a gene to require it lost or intact">&#9638;</button>
                             </div>
                         </div>
                         <div class="control-box-compact" id="scatterCnFilterBox" style="display: none; overflow: visible;">
@@ -6382,7 +6384,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_99"></script>
+    <script src="app.js?v=v92_100"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>

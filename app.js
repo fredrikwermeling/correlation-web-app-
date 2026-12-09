@@ -7790,7 +7790,6 @@ class CorrelationExplorer {
             // the scatter's to reset.
             this._scatterGridMap = {};
             this._scatterGridActive = null;
-            this._colorByLofOpen = false;
             // Clear overlays
             document.getElementById('hotspotGene').value = '';
             document.getElementById('hotspotMode').value = 'color';
@@ -7858,33 +7857,9 @@ class CorrelationExplorer {
         document.getElementById('colorBySeg')?.addEventListener('click', (e) => {
             const b = e.target.closest('[data-color-by]');
             const sel = document.getElementById('colorByCategory');
-            if (!b || !sel) return;
-            // Functional loss is drawn by the mutation overlay, so this button
-            // opens its gene menu and the pick is kept in the overlay controls.
-            const hot = document.getElementById('hotspotGene');
-            const lofOn = this._colorByLofNow();
-            if (b.dataset.colorBy === 'lof') {
-                this._colorByLofOpen = true;
-                if (sel.value) { sel.value = ''; sel.dispatchEvent(new Event('change', { bubbles: true })); }
-                else this._syncColorByGroupBtn();
-                return;
-            }
-            const wasLof = lofOn || this._colorByLofOpen;
-            this._colorByLofOpen = false;
-            if (lofOn && hot) hot.value = '';
-            if (sel.value === b.dataset.colorBy) { if (wasLof) { this._syncColorByGroupBtn(); this.updateInspectPlot(); } return; }
+            if (!b || !sel || sel.value === b.dataset.colorBy) return;
             sel.value = b.dataset.colorBy;
             sel.dispatchEvent(new Event('change', { bubbles: true }));
-        });
-        document.getElementById('colorByLofGene')?.addEventListener('change', () => {
-            const g = document.getElementById('colorByLofGene').value;
-            const hot = document.getElementById('hotspotGene');
-            if (!hot) return;
-            const v = g ? `${g} (functional loss)` : '';
-            if (v && ![...hot.options].some(o => o.value === v)) hot.add(new Option(v, v));
-            hot.value = v;
-            if (v) document.getElementById('hotspotMode').value = 'color';
-            this.updateInspectPlot();
         });
         document.getElementById('scatterLofFilter')?.addEventListener('change', () => this._onScatterLofMenu());
         document.getElementById('colorByCategory').addEventListener('change', () => {
@@ -21632,7 +21607,6 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // scatter's to reset.
         this._scatterGridMap = {};
         this._scatterGridActive = null;
-        this._colorByLofOpen = false;
 
         // Reset mutation filters (gene cleared = filter off; level back to default)
         document.getElementById('mutationFilterGene').value = '';
@@ -21908,6 +21882,13 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         box.style.display = 'block';
         if (pts.length < 20) { box.innerHTML = '<span class="gb-m" style="color:#6b7280;">Too few cell lines on the plot to rank genes.</span>'; return; }
         const ct = document.getElementById('colorByGeneType')?.value || 'expr';
+        if (ct === 'lof') {
+            const ids = pts.map(d => d.cellLineId), fd = this.functionalLoss?.geneData || {};
+            const rows = Object.keys(fd).map(g => { const m = fd[g].mutations || {}; let n = 0; for (const cl of ids) if (m[cl] >= 1) n++; return [g, n]; }).sort((x, y) => y[1] - x[1]);
+            box.innerHTML = '<span style="color:#6b7280;">Functional loss is called for these tumor suppressors (cell lines on the plot where it is lost):</span> '
+                + rows.map(([g, n]) => `<a href="#" data-cbs-gene="${this.esc(g)}">${this.gi(g)}</a> ${n}`).join(', ');
+            return;
+        }
         let data, nL, names, colOf;
         if (ct === 'expr') {
             if (!this.expressionData) { box.innerHTML = '<span style="color:#6b7280;">Expression data is not loaded.</span>'; return; }
@@ -21949,7 +21930,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const ra = (k * sga - s * sa) / Math.sqrt(vg * (k * saa - sa * sa));
             if (ra === ra) res.push({ g: names[g], ra });
         }
-        const word = { ge: 'gene effect', expr: 'mRNA', cn: 'copy number' }[ct];
+        const word = { ge: 'gene effect', expr: 'mRNA', cn: 'copy number', lof: 'functional loss' }[ct];
         const band = (r) => { const a = Math.abs(r); return a < 0.3 ? 'weak' : a < 0.5 ? 'moderate' : 'strong'; };
         // One list: the genes that follow the trend line best. A second list
         // for distance above / below the line was dropped as hard to read.
@@ -22094,10 +22075,14 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const pos = this._clPosMap || (this._clPosMap = new Map(this.metadata.cellLines.map((cl, i) => [cl, i])));
             const gi = this.geneIndex.get(cg);
             const geRow = (ct === 'ge' && gi !== undefined) ? this.geneEffects.subarray(gi * this.nCellLines, (gi + 1) * this.nCellLines) : null;
-            const valOf = (d) => { const i = pos.get(d.cellLineId); if (i === undefined) return NaN; const v = this.getAxisValue(cg, i, ct, geRow); return v === -999 ? NaN : v; };
+            // Functional loss is a yes / no call (the tumor suppressors DepMap calls it for): two colors, same key.
+            const lofCalls = ct === 'lof' ? this._mutCalls(`${cg} (functional loss)`) : null;
+            const valOf = ct === 'lof'
+                ? (d) => lofCalls ? (lofCalls[d.cellLineId] >= 1 ? 1 : 0) : NaN
+                : (d) => { const i = pos.get(d.cellLineId); if (i === undefined) return NaN; const v = this.getAxisValue(cg, i, ct, geRow); return v === -999 ? NaN : v; };
             const withV = [], noV = [];
             filteredData.forEach(d => { const v = valOf(d); if (v === v) withV.push([d, v]); else noV.push(d); });
-            const word = { ge: 'gene effect', expr: 'mRNA', cn: 'copy number' }[ct];
+            const word = { ge: 'gene effect', expr: 'mRNA', cn: 'copy number', lof: 'functional loss' }[ct];
             if (noV.length) traces.push({
                 x: noV.map(d => d.x), y: noV.map(d => d.y), mode: 'markers', type: 'scatter',
                 text: noV.map(d => `${d.cellLineName}<br>${d.lineage}<br>${cg} ${word}: no data`),
@@ -22113,7 +22098,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const lo = Math.min(...vs), hi = Math.max(...vs);
             traces.push({
                 x: withV.map(p => p[0].x), y: withV.map(p => p[0].y), mode: 'markers', type: 'scatter',
-                text: withV.map(([d, v]) => `${d.cellLineName}<br>${d.lineage}<br>${cg} ${word}: ${v.toFixed(2)}`),
+                text: withV.map(([d, v]) => `${d.cellLineName}<br>${d.lineage}<br>${cg} ${ct === 'lof' ? (v ? 'functionally lost' : 'intact') : `${word}: ${v.toFixed(2)}`}`),
                 hovertemplate: '%{text}<br>x: %{x:.3f}<br>y: %{y:.3f}<extra></extra>',
                 marker: {
                     size: 10, opacity: 0.85, color: vs, cmin: lo, cmax: hi,
@@ -22123,6 +22108,11 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 },
                 name: `${cg} ${word}`, showlegend: false
             });
+            if (ct === 'lof' && withV.length) {
+                const mk = traces[traces.length - 1].marker, nLost = vs.filter(v => v === 1).length;
+                Object.assign(mk, { cmin: 0, cmax: 1, colorscale: [[0, '#cbd5e1'], [0.5, '#cbd5e1'], [0.5, '#2563eb'], [1, '#2563eb']] });
+                Object.assign(mk.colorbar, { tickvals: [0.25, 0.75], ticktext: [`Intact: ${vs.length - nLost}`, `Lost: ${nLost}`], len: 0.22 });
+            }
         } else if (colorByCategory === 'tissue' || colorByCategory === 'subtype' || colorByCategory === 'disease' || colorByCategory === 'medium') {
             // Color by tissue, subtype, disease or culture medium
             const categoryMap = {};
@@ -47354,13 +47344,6 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         });
     }
 
-    // The tumor suppressor the scatter is colored by through the mutation
-    // overlay ("PTEN (functional loss)" in color mode), or ''.
-    _colorByLofNow() {
-        const mk = this._parseMutFilter(document.getElementById('hotspotGene')?.value || '');
-        return mk.kind === 'lof' && document.getElementById('hotspotMode')?.value === 'color' ? mk.gene : '';
-    }
-
     // Functional loss menu of the scatter. Its picks are grid picks of the
     // scatter's own set, so chips, exports and reopening handle them already.
     _scatterLofPicks() {
@@ -47371,7 +47354,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const lsel = document.getElementById('scatterLofFilter');
         const fd = this.functionalLoss?.geneData;
         const row = document.getElementById('scatterLofRow');
-        if (row) row.style.display = fd ? 'flex' : 'none';
+        if (row) row.style.display = fd ? '' : 'none';
         if (!lsel || !fd) return;
         const cohort = this._inspectCohortExcluding('lof');
         const cur = this._scatterLofPicks().map(([g, s]) => `${g.replace(/ function$/, '')}|${this._gridStateIsWT(s) ? 'wt' : 'lost'}`);
@@ -47419,29 +47402,6 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         });
         if (!btn) return;
         const on = mode === 'tissue' || mode === 'subtype' || mode === 'disease' || mode === 'medium';
-        // The Functional loss button stands for a functional-loss pick in the
-        // mutation overlay; None is only "on" when that is not in force.
-        const lofGene = this._colorByLofNow();
-        if (lofGene) this._colorByLofOpen = true;
-        const lofOn = !mode && !!this._colorByLofOpen;
-        document.querySelectorAll('#colorBySeg [data-color-by="lof"], #colorBySeg [data-color-by=""]').forEach(b => {
-            const on = b.dataset.colorBy === 'lof' ? lofOn : (!mode && !lofOn);
-            b.classList.toggle('btn-active', on);
-            b.setAttribute('aria-pressed', String(on));
-        });
-        const lRow = document.getElementById('colorByLofRow');
-        if (lRow) {
-            lRow.style.display = lofOn ? 'inline-flex' : 'none';
-            const lsel = document.getElementById('colorByLofGene');
-            const fd = this.functionalLoss?.geneData;
-            if (lofOn && lsel && fd) {
-                const ids = (this.currentInspect?.filteredData || this.currentInspect?.data || []).map(d => d.cellLineId);
-                const rows = Object.keys(fd).map(g => { const m = fd[g].mutations || {}; let n = 0; for (const cl of ids) if (m[cl] >= 1) n++; return [g, n]; }).sort((x, y) => y[1] - x[1]);
-                const html = '<option value="">Tumor suppressor...</option>' + rows.map(([g, n]) => `<option value="${this.esc(g)}"${g === lofGene ? ' selected' : ''}>${this.esc(g)} (lost in ${n})</option>`).join('');
-                if (lsel.innerHTML !== html) lsel.innerHTML = html;
-                lsel.value = lofGene || '';
-            }
-        }
         const gRow = document.getElementById('colorByGeneRow');
         if (gRow) gRow.style.display = mode === 'gene' ? 'inline-flex' : 'none';
         if (mode !== 'gene') this._hideColorBySuggest();
@@ -49409,11 +49369,13 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const asel = document.getElementById('clbAccessFilter');
         if (asel) {
             const picks = [];
+            // Paper counts and cell bank catalogs both age, so the headings say when they were read.
+            const when = this._clUsageWhen();
             const groups = Object.values(this._CLB_ACCESS_MENUS()).map(m => {
                 const cohort = this._clbCohortExcluding(m.kind);
                 const cur = m.ids.filter(id => this._clbCollectionStates.get(id) === 'include');
                 picks.push(...cur.map(id => this._getCollectionLabel(id)));
-                return `<optgroup label="${m.head}">` + opt(`${m.kind}:`, `${m.any} (n=${cohort.size})`, null) + m.ids.map(id => {
+                return `<optgroup label="${m.head}${when ? ` (as of ${when})` : ''}">` + opt(`${m.kind}:`, `${m.any} (n=${cohort.size})`, null) + m.ids.map(id => {
                     let n = 0;
                     const set = mem[id];
                     if (set) for (const cl of cohort) if (set.has(cl)) n++;
@@ -49422,7 +49384,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             }).join('');
             asel.innerHTML = (picks.length
                 ? `<option value="__cur" hidden selected>${this.esc(picks.join(' + '))}</option>`
-                : '<option value="" selected>Literature use / cell bank...</option>') + groups;
+                : '<option value="" hidden selected>Literature use / cell bank...</option>') + groups;
             asel.value = picks.length ? '__cur' : '';
         }
         // HLA type: alleles grouped by gene, counted in the cell lines the
@@ -49446,7 +49408,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             }
             hsel.innerHTML = (picks.length
                 ? `<option value="__cur" hidden selected>${this.esc(picks.map(id => id === 'hla_class2_expr' ? 'Class II expressed' : id.slice(4)).join(' + '))}</option>`
-                : '<option value="" selected>HLA type...</option>') + groups;
+                : '<option value="" hidden selected>HLA type...</option>') + groups;
             hsel.value = picks.length ? '__cur' : '';
         }
         const lsel = document.getElementById('clbLofFilter');
@@ -75363,7 +75325,7 @@ document.addEventListener('DOMContentLoaded', () => {
      'ctGeneSet', 'ctLineage', 'ctSubtype', 'ctDisease', 'ctFocus',
      'hmPreset', 'hmLineage', 'hmSubtype', 'hmDisease',
      'clbTissueFilter', 'clbSubtypeFilter', 'clbOncotreeFilter', 'clbSexFilter', 'clbSortBy',
-     'clbAccessFilter', 'clbLofFilter', 'clbHlaFilter', 'scatterLofFilter', 'colorByLofGene',
+     'clbAccessFilter', 'clbLofFilter', 'clbHlaFilter', 'scatterLofFilter',
      'clbUmapTissueFilter', 'clbUmapSubtypeFilter', 'clbUmapHighlightGene'
     ].forEach(id => window.app?._enhanceSelect(id));
 });
