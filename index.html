@@ -4326,7 +4326,7 @@
                             <div class="control-box-compact" id="translocationFilterBox" style="flex:1; display:none; overflow:visible;">
                                 <span class="control-label" style="font-size:9px;">Fusion Filter</span>
                                 <div class="filter-input-wrap" style="position:relative;">
-                                    <input type="text" id="translocationFilterGene" class="form-control" placeholder="Fusion / gene..." autocomplete="off" style="font-size: 10px; padding: 2px 4px;">
+                                    <input type="text" id="translocationFilterGene" class="form-control" placeholder="Fusion gene..." autocomplete="off" style="font-size: 10px; padding: 2px 4px;">
                                     <datalist id="translocationFilterGeneList"></datalist>
                                     <div id="translocationFilterDropdown" style="display:none; position:absolute; top:100%; left:0; min-width:280px; max-height:300px; overflow-y:auto; background:#fff; border:1px solid #d1d5db; border-radius:5px; box-shadow:0 6px 16px rgba(0,0,0,0.18); z-index:1450; font-size:11px;"></div>
                                 </div>
@@ -4555,7 +4555,7 @@
 <button id="geGridHotspotBtn" class="btn btn-outline btn-sm clb-icon-btn" type="button" title="Mutation grid for the cell lines shown, click a gene to require it mutated or wild-type">&#9638;</button>
                         <span id="geHotspotBiasWarning" class="mobile-hide" style="display: none; font-size: 9px; color: #92400e;" title="Filtering on a gene&#39;s status, mutated or wild-type, can introduce bias: these alterations are often concentrated in particular cancer types, so the two groups may differ by cancer type as much as by the alteration.">&#9888;</span>
                         <div id="geFusionFilterWrap" class="filter-input-wrap" style="position:relative; display:none; width:150px;">
-                            <input type="text" id="geFusionFilter" class="form-control" placeholder="Fusion / gene..." autocomplete="off" style="width: 140px; font-size: 11px; padding: 3px 6px;" title="Fusion filter, driver pairs (★) and validated fusion genes">
+                            <input type="text" id="geFusionFilter" class="form-control" placeholder="Fusion gene..." autocomplete="off" style="width: 140px; font-size: 11px; padding: 3px 6px;" title="Fusion filter, driver pairs (★) and validated fusion genes">
                             <div id="geFusionDropdown" style="display:none; position:absolute; top:100%; left:0; min-width:280px; max-height:300px; overflow-y:auto; background:#fff; border:1px solid #d1d5db; border-radius:5px; box-shadow:0 6px 16px rgba(0,0,0,0.18); z-index:1450; font-size:11px;"></div>
                         </div>
                         <select id="geFusionLevel" class="form-control" style="width:112px; font-size:11px; padding:3px 4px; display:none;" title="Keep the cell lines carrying this fusion, or only those without it" style="display:none;"><option value="altered" selected>Fused</option><option value="wt">Only WT</option></select>
@@ -4951,7 +4951,7 @@
                         <span id="caHotspotBiasWarning" class="mobile-hide" style="display: none; font-size: 9px; color: #92400e;" title="Filtering on a gene&#39;s status, mutated or wild-type, can introduce bias: these alterations are often concentrated in particular cancer types, so the two groups may differ by cancer type as much as by the alteration.">&#9888;</span>
                         <div id="caFusionFilterWrap" style="display:none;">
                             <div class="filter-input-wrap" style="position:relative;">
-                                <input type="text" id="caFusionFilter" class="form-control" placeholder="Fusion / gene..." autocomplete="off" style="width: 140px; font-size: 11px; padding: 3px 6px;" title="Fusion filter, driver pairs (★) and validated fusion genes">
+                                <input type="text" id="caFusionFilter" class="form-control" placeholder="Fusion gene..." autocomplete="off" style="width: 140px; font-size: 11px; padding: 3px 6px;" title="Fusion filter, driver pairs (★) and validated fusion genes">
                                 <div id="caFusionDropdown" style="display:none; position:absolute; top:100%; left:0; min-width:280px; max-height:300px; overflow-y:auto; background:#fff; border:1px solid #d1d5db; border-radius:5px; box-shadow:0 6px 16px rgba(0,0,0,0.18); z-index:1450; font-size:11px;"></div>
                             </div>
                             <select id="caFusionLevel" class="form-control" style="display:none;width:140px; font-size:10px; padding:2px 4px; margin-top:2px;">
@@ -5734,7 +5734,7 @@
               </div>
               <div id="clbFusionFilterWrap" class="clb-pair">
                 <div class="clb-anchor">
-                  <input type="text" id="clbTranslocationFilter" placeholder="Fusion / gene..." title="Keep cell lines carrying this fusion. Click the chip below to invert it." autocomplete="off" style="width:168px;">
+                  <input type="text" id="clbTranslocationFilter" placeholder="Fusion gene..." title="Keep cell lines carrying this fusion. Click the chip below to invert it." autocomplete="off" style="width:168px;">
                   <div id="clbTranslocationDropdown" class="clb-dropdown" style="min-width:280px;"></div>
                 </div>
                 <button id="clbGridFusionBtn" class="btn btn-outline btn-sm clb-icon-btn" type="button" title="Fusion grid for the cell lines currently shown, curated driver fusions only">&#9638;</button>
@@ -6382,7 +6382,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v92_98"></script>
+    <script src="app.js?v=v92_99"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
