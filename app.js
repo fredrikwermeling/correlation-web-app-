@@ -55451,6 +55451,16 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         if (q.trim()) this._sqFind(q, true); else this._sqDrawOverview();
         this._sqEditUi();
         this._sqRender();
+        this._sqRenderProt();
+    }
+
+    // Marks move no bases, so the clicked codon stays picked out and a second
+    // press on Mark takes the mark off again.
+    _sqAfterMark(keep) {
+        const s = this._sq, link = keep ? [s.linkD, s.linkP] : null;
+        this._sqAfterEdit();
+        if (link) { s.linkD = link[0]; s.linkP = link[1]; this._sqRender(); this._sqRenderProt(); }
+        this._sqMarkUi();
     }
 
     // Display index under a DOM point inside the sequence, or null.
@@ -55817,16 +55827,14 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         if (!refs.length) return;
         const unmark = refs.every(x => s.mutRef.has(x));
         refs.forEach(x => (unmark ? s.mutRef.delete(x) : s.mutRef.add(x)));
-        this._sqAfterEdit();
-        this._sqMarkUi();
+        this._sqAfterMark(!r);
     }
 
     _sqClearMarks() {
         const s = this._sq;
         if (!s) return;
         s.mutRef.clear();
-        this._sqAfterEdit();
-        this._sqMarkUi();
+        this._sqAfterMark(true);
     }
 
     _sqGoView(v) {
