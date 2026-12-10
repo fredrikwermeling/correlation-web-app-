@@ -45174,7 +45174,10 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const d = e.d?.[g] || null, r = e.r?.[g] || null;
             if (!d && !r) continue;
             const same = !!(d && r && d.join() === r.join());
-            genes[g] = { alleles: d || r, dna: d, rna: r, differ: !!(d && r && !same) };
+            // typed: rare alleles that are reported as their nearest common allele ({reported: typed});
+            // rare: a rare allele kept as typed, so the call is uncertain.
+            const src = d ? 'd' : 'r';
+            genes[g] = { alleles: d || r, dna: d, rna: r, differ: !!(d && r && !same), typed: e.adj?.[src]?.[g] || null, rare: !!e.rare?.[src]?.includes(g) };
         }
         return { genes, hasRna: !!e.r, hasDna: !!e.d };
     }
@@ -45280,7 +45283,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             + (H.partial ? `<div class="gb-verdict"><b>The typing is still in progress.</b> This is what has finished so far; more cell lines are added as the run continues.</div>` : '')
             + `<ul class="gb-desc" style="margin:0 0 8px; padding-left:18px;">`
             + `<li>The alleles listed are the ones found in DNA when the cell line has DNA reads, otherwise the ones found in RNA.</li>`
-            + `<li>Compared with published typings of 578 of these cell lines, about 8 in 10 class I gene calls were identical and about 1 in 10 conflicted, mostly in the second field (the 01 of A*02:01). Class II calls are less certain.</li>`
+            + `<li>Compared with published typings of 578 of these cell lines, about 8 in 10 class I gene calls were identical and about 1 in 10 conflicted, mostly in the second field (the 01 of A*02:01). Class II calls are less certain. A rare allele within three bases of a common one is reported as the common allele; the Wiki says what was typed.</li>`
             + `<li>A cell line with <b>one</b> allele of a gene is either homozygous or has lost one copy; the typing cannot tell these apart.</li>`
             + `<li><b>Class II</b> alleles matter only where class II is expressed, so the class II lists show only the cell lines that express it (HLA-DRA at 3 log2 TPM+1 or more). Clear the box to see the others as well, in gray.</li>`
             + `</ul>`
@@ -45374,7 +45377,12 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const showExpr = this.expressionLoaded;
         const rows = H.genes.filter(g => x.genes[g]).map(g => {
             const v = x.genes[g];
-            const note = v.differ ? `RNA gives ${this.esc(this._hlaFmt(g, v.rna))}` : v.alleles.length === 1 ? 'one allele found' : '';
+            const notes = [];
+            if (v.differ) notes.push(`RNA gives ${this.esc(this._hlaFmt(g, v.rna))}`);
+            else if (v.alleles.length === 1) notes.push('one allele found');
+            if (v.typed) notes.push(Object.entries(v.typed).map(([rep, was]) => `${this.esc(rep)} is the nearest common allele; typed as ${this.esc(g)}*${this.esc(was)}`).join('; '));
+            if (v.rare) notes.push('rare allele, uncertain');
+            const note = notes.join('. ');
             return [`<b>HLA-${g}</b>`, this.esc(this._hlaFmt(g, v.alleles)), ...(showExpr ? [exprCell(g)] : []), v.dna && v.rna ? (v.differ ? 'DNA' : 'RNA and DNA') : v.dna ? 'DNA' : 'RNA', note ? `<span class="gb-m">${note}</span>` : ''];
         });
         const c1Warn = lowC1.length ? `<div style="margin-top:8px; padding:8px 10px; background:#fffbeb; border-left:3px solid #d97706; font-size:11px; color:#92400e;"><b>Low class I expression:</b> ${lowC1.join(', ')} ${lowC1.length === 1 ? 'is' : 'are'} in the lowest tenth of cell lines, so ${lowC1.length === 1 ? 'its alleles' : 'their alleles'} may be presented weakly.</div>` : '';
@@ -54725,23 +54733,23 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             this._gbRow('Exons', `${t.exons.length}${t.protein ? ` <span class="gb-m">(${coding} with coding sequence)</span>` : ''}`),
             this._gbStartSites(st, t),
             this._gbRow('Lengths', `gene ${(span / 1000).toFixed(1)} kb · mRNA ${(t.tx.length || 0).toLocaleString()} nt${t.protein ? ` · coding ${t.cdsLength.toLocaleString()} nt · protein ${t.protein.length.toLocaleString()} aa` : ''}`),
-            hot.length ? this._gbRow('Hotspot codons', hot.map(h => `${e(h.label)} <span class="gb-m">in ${h.n} line${h.n === 1 ? '' : 's'}${h.detail ? ` (${e(h.detail)})` : ''}</span>`).join('; ')
+            hot.length ? this._gbRow('Hotspot mutations', hot.map(h => `${e(h.label)} <span class="gb-m">in ${h.n} line${h.n === 1 ? '' : 's'}${h.detail ? ` (${e(h.detail)})` : ''}</span>`).join('; ')
                 + `<div class="gb-m">Protein positions where DepMap calls recurrent hotspot mutations, with the number of cell lines carrying one; the red marks in the figure.</div>`) : '',
         ].join('');
         const btn = (k, txt, title) => `<button class="btn btn-outline btn-sm" data-gb-act="${k}" title="${title}">${txt}</button>`;
-        return this._gbDesc('The exons of one transcript, read from 5′ to 3′. Tall boxes are protein-coding, low boxes untranslated (UTR); exons are to scale, introns shortened.' + (hot.length ? ' Red marks are hotspot codons, sized by how many cell lines carry a change there.' : ''))
+        return this._gbDesc('The exons of one transcript, read from 5′ to 3′. Tall boxes are protein-coding, low boxes untranslated (UTR); exons are to scale, introns shortened.' + (hot.length ? ' Red marks are hotspot mutations, sized by how many cell lines carry one.' : ''))
             + `<div class="gb-kv" style="align-items:flex-start;"><span class="gb-kv-l" style="padding-top:4px;">Transcript shown</span><span class="gb-kv-v"><select id="gbTxSelect" data-filter-placeholder="Filter by name, exons, length or tag" class="form-control" style="font-size:11px; padding:2px 6px; max-width:460px;">${opts}</select>`
             + (st.transcripts.length > 1 ? this._gbTxKey(st) : '')
             + `</span></div>`
             + note
             + (st._failed ? `<div class="gb-actions" style="margin:-6px 0 8px;"><button class="btn btn-outline btn-sm" data-gb-act="struct-retry">Load the transcripts again</button></div>` : '')
             + `<div id="gbStructFig" style="background:#fff; padding:2px 0;">${this._gbStructureSvg(gene, st, t, hot)}</div>`
-            + (hot.length ? `<div class="gb-m" style="margin:-4px 0 2px;"><span style="color:#dc2626;">●</span> Hotspot codons: where DepMap calls recurrent mutations, sized by how many cell lines carry one; hover a mark for the specific changes.</div>` : '')
+            + (hot.length ? `<div class="gb-m" style="margin:-4px 0 2px;"><span style="color:#dc2626;">●</span> Hotspot mutations: positions where DepMap calls recurrent mutations, sized by how many cell lines carry one; hover a mark for the specific changes.</div>` : '')
             + `<div class="gb-m" style="display:flex; justify-content:flex-end; margin:-2px 0 8px;"><button class="btn btn-outline btn-sm mobile-hide" data-gb-act="copy-struct" style="font-size:10px; padding:1px 8px;" title="Copy the exon figure as an image">Copy figure</button></div>`
             + stats
-            + `<div class="gb-actions" style="margin:6px 0 2px;"><button class="btn btn-sm" data-gb-act="seq-view" style="background:#6ba544; color:#fff; border-color:#6ba544;" title="Open the sequence with exons, introns and hotspot codons colored; search, copy and edit it">View sequence</button></div>`
+            + `<div class="gb-actions" style="margin:6px 0 2px;"><button class="btn btn-sm" data-gb-act="seq-view" style="background:#6ba544; color:#fff; border-color:#6ba544;" title="Open the sequence with exons, introns and hotspot mutations colored; search, copy and edit it">View sequence</button></div>`
             + `<div class="gb-sub">Download this transcript</div>`
-            + `<div class="gb-m" style="margin-bottom:4px;">GenBank (.gb) opens in SnapGene, Benchling, ApE and most sequence editors with the exons, coding sequence and translation${hot.length ? ' and the hotspot codons' : ''} annotated. FASTA is the bare sequence.</div>`
+            + `<div class="gb-m" style="margin-bottom:4px;">GenBank (.gb) opens in SnapGene, Benchling, ApE and most sequence editors with the exons, coding sequence and translation${hot.length ? ' and the hotspot mutations' : ''} annotated. FASTA is the bare sequence.</div>`
             + `<div class="gb-actions mobile-hide" style="margin-top:2px;">`
             + btn('gbk-genomic', `GenBank, genomic (${(span / 1000).toFixed(1)} kb)`, 'The gene region with exons, introns, the coding sequence and its translation annotated')
             + btn('gbk-mrna', 'GenBank, mRNA', 'The spliced transcript with its exon boundaries and coding sequence annotated')
@@ -54895,7 +54903,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                     }
                     if (pos.length === 3) {
                         const loc = pos[2] - pos[0] === 2 ? `${pos[0]}..${pos[2]}` : `join(${pos.map(p => `${p}..${p}`).join(',')})`;
-                        f += feat('variation', loc, [['gene', gene], ['note', `hotspot codon ${h.label}: ${h.n} DepMap cell line${h.n === 1 ? '' : 's'}${h.detail ? ` (${h.detail})` : ''}`], ...look(`${h.label} hotspot`, '#dc2626')]);
+                        f += feat('variation', loc, [['gene', gene], ['note', `hotspot mutation ${h.label}: ${h.n} DepMap cell line${h.n === 1 ? '' : 's'}${h.detail ? ` (${h.detail})` : ''}`], ...look(`${h.label} hotspot`, '#dc2626')]);
                     }
                 }
             }
@@ -55096,6 +55104,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             + `<span id="sqSelInfo" class="sq-m" style="margin-left:auto; white-space:nowrap;"></span>`;
         this._sqSelInfo();
         document.getElementById('sqFind').value = '';
+        this._sqSearchUi();
         document.getElementById('sqHits').textContent = '';
         this._sqEditUi();
         this._sqDrawOverview();
@@ -55306,9 +55315,28 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         this._sqOvWindow();
     }
 
+    // The search options and the match arrows only do something while there is
+    // a search, so they are dimmed until the box has text. They keep their
+    // place, so nothing moves.
+    _sqSearchUi() {
+        const has = !!(document.getElementById('sqFind')?.value || '').trim();
+        const guide = !!document.getElementById('sqGuide')?.checked;
+        const set = (lblId, inputId, on) => {
+            const l = lblId && document.getElementById(lblId), i = document.getElementById(inputId);
+            if (i) i.disabled = !on;
+            if (l) l.style.opacity = on ? '' : '0.45';
+        };
+        set('sqBothLbl', 'sqBoth', has && !guide);
+        set('sqGuideLbl', 'sqGuide', has);
+        set('sqPamLbl', 'sqPam', has && guide);
+        set(null, 'sqPrev', has);
+        set(null, 'sqNext', has);
+    }
+
     _sqFind(q, keepIdx = false) {
         const s = this._sq;
         if (!s) return;
+        this._sqSearchUi();
         q = (q || '').trim().toUpperCase().replace(/\s+/g, '');
         const prevIdx = s.hitIdx;
         s.hits = []; s.hitIdx = -1; s.hitMaskFor = null;
@@ -55535,7 +55563,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             this._sqSetView(e.target.value, s.st, s.t, s.genomic);
         });
         let ft;
-        document.getElementById('sqFind').addEventListener('input', (e) => { clearTimeout(ft); ft = setTimeout(() => this._sqFind(e.target.value), 200); });
+        document.getElementById('sqFind').addEventListener('input', (e) => { this._sqSearchUi(); clearTimeout(ft); ft = setTimeout(() => this._sqFind(e.target.value), 200); });
         document.getElementById('sqFind').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this._sqStep(e.shiftKey ? -1 : 1); } });
         document.getElementById('sqBoth').addEventListener('change', () => this._sqFind(document.getElementById('sqFind').value));
         document.getElementById('sqPrev').addEventListener('click', () => this._sqStep(-1));
@@ -55779,11 +55807,13 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
     }
 
     // Toggle a * over the selected bases (a selection already fully marked is unmarked).
+    // Without a selection, the codon picked out by a click (protein below) is marked.
     _sqMarkSel() {
         const s = this._sq, r = this._sqSelRange();
-        if (!s || !r) return;
+        if (!s) return;
+        const ds = r ? Array.from({ length: r[1] - r[0] }, (_, i) => r[0] + i) : (this._sqTwinOn() && s.linkD ? [...s.linkD] : []);
         const refs = [];
-        for (let d = r[0]; d < r[1]; d++) if (s.ref[d] >= 0 && !(s.cls[d] & 16)) refs.push(s.ref[d]);
+        for (const d of ds) if (s.ref[d] >= 0 && !(s.cls[d] & 16)) refs.push(s.ref[d]);
         if (!refs.length) return;
         const unmark = refs.every(x => s.mutRef.has(x));
         refs.forEach(x => (unmark ? s.mutRef.delete(x) : s.mutRef.add(x)));
