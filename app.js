@@ -1217,6 +1217,12 @@ class CorrelationExplorer {
     // Filter/setting controls captured for "Open in new tab" so the new tab
     // reproduces the same view (not just the gene/pair).
     _GE_NEWTAB_CONTROLS() { return ['geDataType', 'geHotspotGeneSelect', 'geTissueFilter', 'geSubtypeFilter', 'geOncotreeFilter', 'geHotspotFilter', 'geHotspotLevel', 'geFusionFilter', 'geFusionLevel', 'geCnFilter', 'geCnLevel', 'geMinGroupSize', 'geCellLineSearch', 'geShowZeroLine']; }
+    // The "X gene as mRNA on Y" button is always in the row and only enabled with a gene in the X box.
+    _syncCopyMrnaBtn() {
+        const b = document.getElementById('inspectCopyXmRNA'), gX = document.getElementById('inspectGeneX');
+        if (b) b.disabled = !gX || gX.disabled || !gX.value.trim();
+    }
+
     _SCATTER_NEWTAB_CONTROLS() { return ['inspectGeneX', 'inspectGeneY', 'xAxisDataType', 'yAxisDataType', 'showCorrelationLine', 'showZeroLines', 'scatterDotColor', 'scatterXmin', 'scatterXmax', 'scatterYmin', 'scatterYmax', 'scatterCancerFilter', 'scatterSubtypeFilter', 'scatterOncotreeFilter', 'mutationFilterGene', 'mutationFilterLevel', 'translocationFilterGene', 'translocationFilterLevel', 'scatterCnFilter', 'scatterCnLevel', 'scatterFontSize', 'hotspotGene', 'hotspotMode', 'translocationGene', 'translocationMode', 'colorByCategory', 'colorByPicked', 'colorByLegendStat', 'colorByGene', 'colorByGeneType', 'scatterCellSearch', 'customCellLineFilter', 'scatterWhiteBg', 'plotWidth', 'plotHeight']; }
     _SI_NEWTAB_CONTROLS() { return ['geLeftDeltaCutoff', 'geLeftQCutoff', 'geLeftN', 'geRightDeltaCutoff', 'geRightQCutoff', 'geRightN', 'geInspectSearch', 'geInspectHideThin']; }
     _CA_NEWTAB_CONTROLS() { return ['caTissueFilter', 'caSubtypeFilter', 'caOncotreeFilter', 'caHotspotFilter', 'caHotspotLevel', 'caFusionFilter', 'caFusionLevel', 'caCnFilter', 'caCnLevel']; }
@@ -7985,6 +7991,18 @@ class CorrelationExplorer {
             const nonEmpty = (el) => el && (el.value.trim() || (el.id === 'inspectGeneX' ? tX?.value : tY?.value) === 'growth' || (el.id === 'inspectGeneX' ? tX?.value : tY?.value) === 'geneset');
             if (nonEmpty(gX) && nonEmpty(gY)) this.updateInspectGenes();
         });
+        document.getElementById('inspectCopyXmRNA')?.addEventListener('click', () => {
+            const gX = document.getElementById('inspectGeneX'), gY = document.getElementById('inspectGeneY');
+            const tY = document.getElementById('yAxisDataType');
+            const gene = gX?.value.trim();
+            if (!gene || !gY || !tY) return;
+            tY.value = 'expr';
+            gY.disabled = false; gY.placeholder = 'Y gene';
+            gY.value = gene;
+            this.updateInspectGenes();
+        });
+        ['inspectGeneX', 'xAxisDataType'].forEach(id => ['input', 'change'].forEach(ev =>
+            document.getElementById(id)?.addEventListener(ev, () => this._syncCopyMrnaBtn())));
         document.getElementById('inspectCorrelatesClose')?.addEventListener('click', () => {
             document.getElementById('inspectCorrelatesModal').style.display = 'none';
         });
@@ -21719,6 +21737,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // Several resets and restores set the Color by select directly.
         this._syncColorByGroupBtn();
         this._syncScatterLofMenu();
+        this._syncCopyMrnaBtn();
         if (this._compBorrowed) this._compRedrawSoon();
         if (!this.currentInspect) return;
 

@@ -4182,6 +4182,7 @@
                                     
                                 </select>
                                 <button class="btn btn-outline btn-sm" id="inspectSwapAxes" style="font-size: 11px; padding: 2px 6px; min-width: 26px;" title="Swap X and Y axes (gene names + data types)">&#8644;</button>
+                                <button class="btn btn-outline btn-sm mobile-hide" id="inspectCopyXmRNA" disabled style="font-size: 10px; padding: 2px 6px; white-space: nowrap;" title="Put the X gene on Y as mRNA, to compare the gene with its own expression">&#8594; mRNA</button>
                                 <input type="text" id="inspectGeneY" class="form-control" style="flex: 1 1 70px; min-width: 60px; font-size: 12px; padding: 3px 8px;" placeholder="Y gene">
                                 <select id="yAxisDataType" title="What this axis measures: GE = CRISPR gene effect (Chronos), mRNA = bulk RNA-seq expression (log2 TPM+1), CN = copy number" style="font-size: 10px; padding: 1px 4px; border: 1px solid #ddd; border-radius: 4px; background: #fff;">
                                     <option value="ge">GE</option>
@@ -6384,7 +6385,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v93_1"></script>
+    <script src="app.js?v=v93_2"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
