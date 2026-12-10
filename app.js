@@ -586,8 +586,16 @@ class CorrelationExplorer {
     // The gene's effect across every line, split by tissue — the same popout
     // a gene opens from inside the app. It says so itself when the gene is
     // not in the data.
-    _openGeneEffectFromLink(text) {
-        const gene = String(text || "").trim().toUpperCase();
+    // Links take the same names the boxes do: synonyms and protein IDs resolve.
+    async _linkGene(raw) {
+        const up = String(raw || '').trim().toUpperCase();
+        if (!up || this.geneIndex?.has?.(up)) return up;
+        try { await this._ensureAliasTables(); } catch (e) { return up; }
+        return this._resolveTypedGene(up, (g) => !!this.geneIndex?.has?.(g))?.gene || up;
+    }
+
+    async _openGeneEffectFromLink(text) {
+        const gene = await this._linkGene(text);
         if (!gene) return;
         try {
             this.openGeneEffectModal(gene, 'tissue', { dataType: 'ge' });
@@ -598,9 +606,9 @@ class CorrelationExplorer {
 
     // Put the genes in the box and run, so the link lands on the answer rather
     // than on a filled-in form.
-    _openGenesFromLink(text) {
-        const genes = String(text || "").split(/[\s,;]+/)
-            .map(g => g.trim().toUpperCase()).filter(Boolean);
+    async _openGenesFromLink(text) {
+        const genes = [...new Set(await Promise.all(String(text || "").split(/[\s,;]+/)
+            .map(g => g.trim().toUpperCase()).filter(Boolean).map(g => this._linkGene(g))))];
         if (!genes.length) return;
         const box = document.getElementById('geneTextarea');
         if (!box) return;
@@ -1240,7 +1248,8 @@ class CorrelationExplorer {
             nCellLines: this.results?.nCellLines,
             networkSettings: this._captureNetworkSettings(),
             paramFilters: this._captureParamFilters(),
-            oncoprintFilters: this._activeOncoprintFilters || null
+            oncoprintFilters: this._activeOncoprintFilters || null,
+            gridFilterOrigin: this._gridFilterOrigin || null
         };
     }
 
@@ -1524,7 +1533,8 @@ class CorrelationExplorer {
             nCellLines: this.results?.nCellLines,
             networkSettings: this._captureNetworkSettings(),
             paramFilters: this._captureParamFilters(),
-            oncoprintFilters: this._activeOncoprintFilters || null
+            oncoprintFilters: this._activeOncoprintFilters || null,
+            gridFilterOrigin: this._gridFilterOrigin || null
         });
     }
 
@@ -1584,7 +1594,8 @@ class CorrelationExplorer {
             analysisCellLineSubset: this._analysisCellLineSubset?.size ? [...this._analysisCellLineSubset] : null,
             analysisSubsetLabel: this._analysisSubsetLabel || '',
             metric: mr.metric || 'ge',
-            oncoprintFilters: this._activeOncoprintFilters || null
+            oncoprintFilters: this._activeOncoprintFilters || null,
+            gridFilterOrigin: this._gridFilterOrigin || null
         };
     }
 
@@ -1669,7 +1680,7 @@ class CorrelationExplorer {
             // form control, so the controls replay does not cover them).
             this._scatterGridActive = popout.scatterGridFilters?.length ? popout.scatterGridFilters.map(f => ({ ...f })) : null;
             this._scatterGridMap = {};
-            (popout.scatterGridFilters || []).forEach(f => { this._scatterGridMap[f.gene] = f.state; });
+            (popout.scatterGridFilters || []).forEach(f => { this._scatterGridMap[f.gene] = f.state; if (f.kind) (this._oncoprintFilterKinds ||= {})[f.gene] = f.kind; });
             this.openInspectByGenes(popout.gene1, popout.gene2, { x: c.xAxisDataType, y: c.yAxisDataType });
             this._restorePopoutControls(popout.controls, 'scatterCancerFilter', () => {
                 this._savedScatterTextSettings = ts;
@@ -6363,7 +6374,25 @@ class CorrelationExplorer {
 
     // Same, but against the disease filter STORED with the mutation analysis,
     // so inspect and compare views reproduce the run's cohort.
+    // The run as the Inspect popout now shows it: a tissue, subtype or disease
+    // removed there is removed for every view inside it, and only there.
+    _mrView() {
+        const v = this._geMrView;
+        return v && v.run === this.mutationResults && this._mrViewOpen() ? v.mr : this.mutationResults;
+    }
+
+    _mrViewOpen() {
+        const m = document.getElementById('geneEffectModal');
+        return !!m && getComputedStyle(m).display !== 'none';
+    }
+
+    _mrDrop(kind) {
+        const v = this._geMrView;
+        return !!(v && v[kind] && v.run === this.mutationResults && this._mrViewOpen());
+    }
+
     _mrOncotreePasses(cl) {
+        if (this._mrDrop('disease')) return true;
         const dis = this.cellLineMetadata?.oncotreeSubtype?.[cl] || '';
         const multi = this.mutationResults?.oncotreeFilterMulti;
         if (multi && multi.length) return multi.includes(dis);
@@ -6464,6 +6493,7 @@ class CorrelationExplorer {
     // Same, against the branches STORED with the mutation analysis, so its
     // inspect and compare views reproduce the run's cohort.
     _mrTissueGroupsPasses(cl) {
+        if (this._mrDrop('tissue')) return true;
         return this._tissueGroupsPass(cl, this.mutationResults?.tissueGroups);
     }
 
@@ -12374,6 +12404,7 @@ class CorrelationExplorer {
             ...(dropSubtype ? { subLineageFilter: '' } : {}),
             ...(dropDisease ? { oncotreeFilter: '', oncotreeFilterMulti: null } : {}),
         }) : mrRun;
+        this._geMrView = mr !== mrRun ? { run: mrRun, mr, tissue: dropTissue, disease: dropDisease } : null;
         const L = this._mutAxisLabels(mr);
         const mutationData = isTranslocation
             ? this._fusionAxisData.geneData[hotspotGene]
@@ -13229,7 +13260,7 @@ class CorrelationExplorer {
             this.geneNotFound(gene);
             return;
         }
-        const mr = this.mutationResults;
+        const mr = this._mrView();
         const geneData = this.getGeneData(geneIdx);
         const cellLines = this.metadata.cellLines;
         this.currentGeneEffectGene = geneUpper;
@@ -29871,7 +29902,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             })(),
             showZeroLines: document.getElementById('showZeroLines')?.checked,
             showCorrelationLine: document.getElementById('showCorrelationLine')?.checked,
-            oncoprintFilters: this._activeOncoprintFilters || null
+            oncoprintFilters: this._activeOncoprintFilters || null,
+            gridFilterOrigin: this._gridFilterOrigin || null
         };
     }
 
@@ -30353,8 +30385,11 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             if (meta.oncoprintFilters && meta.oncoprintFilters.length > 0) {
                 this._activeOncoprintFilters = meta.oncoprintFilters;
                 this._oncoprintFilters = {};
-                for (const f of meta.oncoprintFilters) this._oncoprintFilters[f.gene] = f.state;
+                // The kind (hotspot, functional loss, fusion, copy number) and where the
+                // picks were made travel with them; the sync would reset both.
+                for (const f of meta.oncoprintFilters) { this._oncoprintFilters[f.gene] = f.state; if (f.kind) (this._oncoprintFilterKinds ||= {})[f.gene] = f.kind; }
                 this._oncoprintSyncFilters?.();
+                if (meta.gridFilterOrigin) this._gridFilterOrigin = meta.gridFilterOrigin;
             }
             this.runAnalysis();
             return;
@@ -30682,8 +30717,10 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             this._oncoprintFilters = {};
             for (const f of state.oncoprintFilters) {
                 this._oncoprintFilters[f.gene] = f.state;
+                if (f.kind) (this._oncoprintFilterKinds ||= {})[f.gene] = f.kind;
             }
             this._oncoprintSyncFilters?.();
+            if (state.gridFilterOrigin) this._gridFilterOrigin = state.gridFilterOrigin;
         }
 
         // Set axis data types
@@ -31042,6 +31079,10 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             set('clbCnLevel', c.clb.cnLevel);
             set('minGeneCoverage', c.clb.minGeneCoverage);
             this._clbCollectionStates = new Map(c.clb.collections || []);
+            // A filter on an expression-based group passes nothing until the matrix is in.
+            if (!this.expressionLoaded && (c.clb.collections || []).some(([id]) => !this._collectionMembership?.[id]?.size)) {
+                try { await this.loadExpressionData(); for (let i = 0; i < 40 && !this._collectionMembership?.hla_class2_expr?.size; i++) await new Promise(r => setTimeout(r, 250)); } catch (e) { /* the list is drawn without it */ }
+            }
             this._customCellLineFilterCLB = c.clb.customList?.length ? new Set(c.clb.customList) : null;
             this._clbSelectedCellLines = new Set(c.clb.selected || []);
             this._clbGates = { A: new Set(c.clb.gates?.A || []), B: new Set(c.clb.gates?.B || []) };
@@ -41246,7 +41287,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         if (!this.mutationResults || !this.currentGeneEffectGene) return;
         this._inlineSortCol = null;
         this._inlineSortAsc = true;
-        const mr = this.mutationResults;
+        const mr = this._mrView();
         const gene = this.currentGeneEffectGene;
         const hotspotGene = mr.hotspotGene;
         const isTranslocation = mr.isTranslocation;
@@ -41366,7 +41407,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         if (!this.mutationResults || !this.currentGeneEffectGene) return;
         this._inlineSortCol = null;
         this._inlineSortAsc = true;
-        const mr = this.mutationResults;
+        const mr = this._mrView();
         const gene = this.currentGeneEffectGene;
         const mainHotspot = mr.hotspotGene;
         const isTranslocation = mr.isTranslocation;
@@ -41472,7 +41513,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         if (!this.translocations?.genes?.length) return;
         this._inlineSortCol = null;
         this._inlineSortAsc = true;
-        const mr = this.mutationResults;
+        const mr = this._mrView();
         const gene = this.currentGeneEffectGene;
         const mainHotspot = mr.hotspotGene;
         const isTranslocation = mr.isTranslocation;
@@ -41580,7 +41621,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // main stratifier's level. Returns null when prerequisites are missing.
     _geCompareBaseCells() {
         if (!this.mutationResults || !this.currentGeneEffectGene) return null;
-        const mr = this.mutationResults;
+        const mr = this._mrView();
         const gene = this.currentGeneEffectGene;
         const mainHotspot = mr.hotspotGene;
         const isTranslocation = mr.isTranslocation;
@@ -41843,7 +41884,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     onInlineCompareTissueClick(tissue) {
         // If we're in subtype grouping mode, set the subtype filter instead
         const activeTissueFilter = document.getElementById('geTissueFilter')?.value || '';
-        const activeLineage = activeTissueFilter || this.mutationResults?.lineageFilter;
+        const activeLineage = activeTissueFilter || this._mrView()?.lineageFilter;
         if (activeLineage && this.cellLineMetadata?.primaryDisease) {
             // Check if the clicked value is a subtype (not a lineage)
             const lineages = this.cellLineMetadata?.lineage ? new Set(Object.values(this.cellLineMetadata.lineage)) : new Set();
@@ -42217,6 +42258,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             if (typeof this._computeCollectionMemberships === 'function') {
                 this._computeCollectionMemberships();
                 if (document.getElementById('clbCollectionBtn')) this._renderCollectionPanel();
+                // A list filtered on an expression-based group was empty until now.
+                const clb = document.getElementById('cellLineBrowserModal');
+                if (clb && getComputedStyle(clb).display !== 'none' && this._clbCollectionStates?.size) this.renderCellLineList?.();
             }
             loadingEl.style.display = 'none';
             console.log(`Expression data loaded: ${this.expressionMetadata.nGenes} genes, ${this.expressionMetadata.nCellLines} cell lines. Mapped ${mapped}/${this.nCellLines} GE cell lines.`);
@@ -42246,7 +42290,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // the analysis on display. Binary axes (fusion partners aside, a line is
     // either a carrier or not) hide the meaningless 1 / 2 levels.
     _relabelExprSubgroups() {
-        const mr = this.mutationResults;
+        const mr = this._mrView();
         const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
         const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
         set('exprSubgroupNoun', this._aiAlterationWord(mr || {}));
@@ -42300,7 +42344,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // Use setTimeout to let UI update
         await new Promise(resolve => setTimeout(resolve, 50));
 
-        const mr = this.mutationResults;
+        const mr = this._mrView();
         const hotspotGene = mr?.hotspotGene;
         const isTranslocation = mr?.isTranslocation;
         const isDamaging = mr?.isDamaging;
@@ -42587,7 +42631,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
 
         // Collect extra (background) points when expand checkboxes are active
         const extraPoints = { wt: [], mut1: [], mut2: [] };
-        const mr = this.mutationResults;
+        const mr = this._mrView();
         if (expandGenotypes || expandTissues) {
             const cellLines = this.metadata.cellLines;
 
@@ -45176,8 +45220,10 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const same = !!(d && r && d.join() === r.join());
             // typed: rare alleles that are reported as their nearest common allele ({reported: typed});
             // rare: a rare allele kept as typed, so the call is uncertain.
-            const src = d ? 'd' : 'r';
-            genes[g] = { alleles: d || r, dna: d, rna: r, differ: !!(d && r && !same), typed: e.adj?.[src]?.[g] || null, rare: !!e.rare?.[src]?.includes(g) };
+            // amb: another allele was equally supported; merged: a replacement left one allele where two were typed.
+            const src = d ? 'd' : 'r', has = (k) => !!e[k]?.[src]?.includes(g);
+            genes[g] = { alleles: d || r, dna: d, rna: r, differ: !!(d && r && !same), typed: e.adj?.[src]?.[g] || null, rare: has('rare'), amb: has('amb'), merged: has('merged'),
+                single: new Set([...(d || []), ...(r || [])]).size === 1 };
         }
         return { genes, hasRna: !!e.r, hasDna: !!e.d };
     }
@@ -45237,7 +45283,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // Class II is judged against HLA-DRA expression, which needs the mRNA matrix.
         if (class2 && !this.expressionLoaded && !this._hlaExprAsked) {
             this._hlaExprAsked = true;
-            this._loadExpressionDataOnce?.().then(() => { if (getComputedStyle(modal).display !== 'none') this.openHlaPanel(); });
+            this.loadExpressionData().then(() => { if (getComputedStyle(modal).display !== 'none') this.openHlaPanel(); }).catch(() => { this._hlaExprAsked = false; });
         }
         const total = this.metadata.cellLines.length;
         // "Listed in the browser" means what the browser's OTHER filters leave:
@@ -45340,17 +45386,33 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
 
     // Set (or with no id, just apply) an HLA pick, then redraw the browser's
     // filters and this panel.
+    // A gene takes two kept alleles; a third replaces the earliest.
+    _hlaCapGene(id) {
+        const states = this._clbCollectionStates, pre = id.slice(0, id.indexOf('*') + 1);
+        if (!id.includes('*') || id.endsWith('=only')) return;
+        const same = [...states].filter(([k, st]) => k !== id && k.startsWith(pre) && st === 'include').map(([k]) => k);
+        if (same.length >= 2) states.delete(same[0]);
+    }
+
+    // The class II expression filter that came with a class II pick leaves with the last one.
+    _hlaClass2Release() {
+        const states = this._clbCollectionStates;
+        if (this._hlaC2Auto && ![...states].some(([k, st]) => k.startsWith('hla_D') && st === 'include')) { states.delete('hla_class2_expr'); this._hlaC2Auto = false; }
+    }
+
     _hlaSetPick(id, state) {
         if (id) {
             const states = this._clbCollectionStates;
             if (state) {
-                if (state === 'include') this._hlaClass2Guard(id);
+                if (state === 'include') { this._hlaCapGene(id); this._hlaClass2Guard(id); }
                 // "Only" settles the whole gene, so its other picks go; any other
                 // pick in the gene replaces an "Only".
                 const pre = id.slice(0, id.indexOf('*') + 1);
                 if (id.includes('*')) for (const k of [...states.keys()]) if (k !== id && k.startsWith(pre) && (id.endsWith('=only') || k.endsWith('=only'))) states.delete(k);
                 states.set(id, state);
             } else states.delete(id);
+            if (id === 'hla_class2_expr') this._hlaC2Auto = false;
+            this._hlaClass2Release();
         }
         this._renderCollectionPanel();
         this.renderCellLineList();
@@ -45381,7 +45443,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             if (v.differ) notes.push(`RNA gives ${this.esc(this._hlaFmt(g, v.rna))}`);
             else if (v.alleles.length === 1) notes.push('one allele found');
             if (v.typed) notes.push(Object.entries(v.typed).map(([rep, was]) => `${this.esc(rep)} is the nearest common allele; typed as ${this.esc(g)}*${this.esc(was)}`).join('; '));
+            if (v.merged) notes.push('two alleles were typed');
             if (v.rare) notes.push('rare allele, uncertain');
+            if (v.amb) notes.push('another allele was equally supported');
             const note = notes.join('. ');
             return [`<b>HLA-${g}</b>`, this.esc(this._hlaFmt(g, v.alleles)), ...(showExpr ? [exprCell(g)] : []), v.dna && v.rna ? (v.differ ? 'DNA' : 'RNA and DNA') : v.dna ? 'DNA' : 'RNA', note ? `<span class="gb-m">${note}</span>` : ''];
         });
@@ -46576,7 +46640,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 for (const [g, v] of Object.entries(x.genes)) {
                     for (const al of v.alleles) (mem[`hla_${g}*${al}`] ||= new Set()).add(cl);
                     // "=only": the single allele found for the gene.
-                    if (v.alleles.length === 1) (mem[`hla_${g}*${v.alleles[0]}=only`] ||= new Set()).add(cl);
+                    if (v.single) (mem[`hla_${g}*${v.alleles[0]}=only`] ||= new Set()).add(cl);
                 }
             }
             mem.hla_class2_expr = new Set(clLines.filter(cl => { const v = this._hlaClass2Expr(cl); return v != null && v >= 3; }));
@@ -46994,7 +47058,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         };
         const lower = text.toLowerCase();
         // HLA alleles are found without their punctuation too: drb10401, drb1 0401, hla-drb1*04:01.
-        if (/^[A-Z0-9]+\*\d+:\d+/.test(text)) {
+        if (/^(\u2713\s*)?[A-Z0-9]+\*\d+:\d+/.test(text)) {
             const [g, al] = lower.replace(/^\u2713\s*/, '').split('*');
             const d = al.replace(/[^0-9]/g, '');
             [g + d, `${g} ${d}`, `${g}*${d}`, `${g} ${al}`, `hla-${g}*${al}`, `hla${g}${d}`].forEach(k => keys.add(k));
@@ -49558,7 +49622,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                     + H.genes.map(g => {
                         const pre = `hla_${g}*`;
                         const als = Object.keys(mem).filter(id => id.startsWith(pre) && (!id.endsWith('=only') || picks.includes(id))).map(id => [id, count(id)]).filter(([id, n]) => n > 0 || picks.includes(id)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-                        return als.length ? `<optgroup label="HLA-${g}${this._hlaIsClass2(g) ? ', in cell lines that express class II' : ''}">${als.map(([id, n]) => opt(id, `${mark(id)}${id.slice(4).replace('=only', ' only')} (n=${n})`, null)).join('')}</optgroup>` : '';
+                        return als.length ? `<optgroup label="HLA-${g}${this._hlaIsClass2(g) && (c2Pending || this._clbCollectionStates.get('hla_class2_expr') === 'include') ? ', in cell lines that express class II' : ''}">${als.map(([id, n]) => opt(id, `${mark(id)}${id.slice(4).replace('=only', ' only')} (n=${n})`, null)).join('')}</optgroup>` : '';
                     }).join('');
             }
             hsel.innerHTML = (picks.length
@@ -49609,17 +49673,15 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const v = document.getElementById('clbHlaFilter')?.value || '';
         if (!v || v === '__cur') return;
         const states = this._clbCollectionStates;
-        if (v === 'hla:') { for (const id of [...states.keys()]) if (id.startsWith('hla_')) states.delete(id); }
+        if (v === 'hla:') { for (const id of [...states.keys()]) if (id.startsWith('hla_')) states.delete(id); this._hlaC2Auto = false; }
         else if (states.get(v) === 'include') states.delete(v);
         else {
-            if (v !== 'hla_class2_expr') {
-                const pre = v.slice(0, v.indexOf('*') + 1);
-                const same = [...states].filter(([id, st]) => id.startsWith(pre) && st === 'include').map(([id]) => id);
-                if (same.length >= 2) states.delete(same[0]);
-            }
+            this._hlaCapGene(v);
             this._hlaClass2Guard(v);
             states.set(v, 'include');
         }
+        if (v === 'hla_class2_expr') this._hlaC2Auto = false;
+        this._hlaClass2Release();
         this._renderCollectionPanel();
         this.renderCellLineList();
     }
@@ -49636,10 +49698,14 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const add = () => {
             if (!this._collectionMembership?.hla_class2_expr?.size || !states.has(id) || states.has('hla_class2_expr')) return false;
             states.set('hla_class2_expr', 'include');
+            this._hlaC2Auto = true;
             return true;
         };
-        if (this.expressionLoaded) { states.set(id, 'include'); add(); return; }
-        this.loadExpressionData?.().then(() => {
+        // Loaded but not yet sorted into groups counts as still loading.
+        if (this.expressionLoaded && this._collectionMembership?.hla_class2_expr?.size) { states.set(id, 'include'); add(); return; }
+        this.loadExpressionData?.().then(async () => {
+            // The groups are filled a moment after the matrix arrives.
+            for (let i = 0; i < 40 && !this._collectionMembership?.hla_class2_expr?.size; i++) await new Promise(r => setTimeout(r, 250));
             if (!add()) return;
             this._renderCollectionPanel();
             this.renderCellLineList();
@@ -54792,13 +54858,13 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 clearTimeout(timer);
                 if (!res.ok) throw new Error(`UCSC ${res.status}`);
                 let seq = String((await res.json()).dna || '').toUpperCase();
-                if (seq.length !== len) throw new Error('UCSC length');
+                if (seq.length !== len || !/^[ACGTN]+$/.test(seq)) throw new Error('UCSC sequence');
                 if (st.strand === -1) seq = rc(seq);
                 return seq;
             } catch (e) {
                 const txt = await this._gbEnsemblText(`sequence/id/${encodeURIComponent(st.geneId)}?type=genomic;content-type=text/plain`);
                 const seq = txt.replace(/\s+/g, '').toUpperCase();
-                if (seq.length !== len) throw new Error('unexpected sequence length');
+                if (seq.length !== len || !/^[ACGTN]+$/.test(seq)) throw new Error('unexpected sequence');
                 return seq;
             }
         })();
@@ -54915,7 +54981,8 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             if (line) out.push(line);
             return out;
         };
-        const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-').toUpperCase();
+        const now = new Date();
+        const date = `${String(now.getDate()).padStart(2, '0')}-${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][now.getMonth()]}-${now.getFullYear()}`;
         const name = `${gene}_${genomic ? 'gen' : 'mRNA'}`.slice(0, 16);
         const head = `LOCUS       ${name.padEnd(16)} ${String(L).padStart(11)} bp    ${(genomic ? 'DNA' : 'mRNA').padEnd(6)}  linear   PRI ${date}\n`
             + `DEFINITION  ${wrapText(`Homo sapiens ${gene}, ${genomic ? `genomic region chr${st.chr}:${st.start}-${st.end} (GRCh38), gene strand` : 'mRNA'}, transcript ${t.tx.name || ''} ${txv}.`, 66).join('\n            ')}\n`
@@ -55056,6 +55123,8 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         const sel = document.getElementById('sqView');
         sel.value = view;
         [...sel.options].forEach(o => { o.disabled = !t.protein && (o.value === 'cds' || o.value === 'protein'); });
+        // Nothing of the previous gene may be copied or drawn while this one loads.
+        this._sq = null;
         document.getElementById('sqLines').innerHTML = '<div class="sq-m" style="padding:10px;">Fetching the sequence...</div>';
         let genomic;
         try { genomic = await this._gbGenomic(st); } catch (e) { document.getElementById('sqLines').innerHTML = '<div class="sq-m" style="padding:10px;">The sequence services did not answer. Try again in a moment.</div>'; return; }
@@ -55093,7 +55162,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         document.getElementById('sqGuideLbl').style.display = dna ? '' : 'none';
         document.getElementById('sqPamLbl').style.display = dna ? '' : 'none';
         document.getElementById('sqTwinLbl').style.display = dna && t.protein ? '' : 'none';
-        document.getElementById('sqFind').placeholder = dna ? 'Search DNA (ACGT, N = any)' : 'Search protein';
+        document.getElementById('sqFind').placeholder = !dna ? 'Search protein' : document.getElementById('sqGuide')?.checked ? 'sgRNA spacer, 20 bases' : 'Search DNA (ACGT, N = any)';
         const sw = (c, t2) => `<span class="sq-chip ${c}">${t2}</span>`;
         const gl = genomic.length;
         document.getElementById('sqLegend').innerHTML = `${m.seq.length.toLocaleString()} ${dna ? 'bases' : 'amino acids'}${view === 'genomic' && gl > m.seq.length + 2000 ? ` <span class="sq-m">(this transcript and 1 kb each side; the gene region with all transcripts is ${(gl / 1000).toFixed(1)} kb)</span>` : ''} · `
@@ -55267,6 +55336,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         const L = this._sqL, H = this._sqLineH, seq = s.m.seq;
         const n = Math.ceil(seq.length / L);
         const first = Math.max(0, Math.floor(sc.scrollTop / H) - 20), last = Math.min(n, Math.ceil((sc.scrollTop + sc.clientHeight) / H) + 20);
+        this._sqDrawn = { sq: s, first, last };
         const hitMask = s.hitMaskFor ? s.hitMaskFor(first * L, last * L) : null;
         const names = ['sq-flank', 'sq-intron', 'sq-utr', 'sq-cds'];
         const segNames = (a, b) => {
@@ -55344,7 +55414,8 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         const guideOn = !!document.getElementById('sqGuide')?.checked && !s.prot;
         s.gm = null; s.gcut = null; s.guides = 0; s.guideErr = '';
         if (guideOn) this._sqGuideHits(q);
-        else if (q.length >= (s.prot ? 2 : 3)) {
+        else if (q.replace(/[^A-Z*]/g, '').length >= (s.prot ? 2 : 3)) {
+            q = q.replace(/[^A-Z*]/g, '');
             const seq = s.eSeq.toUpperCase();
             const pats = [q];
             if (!s.prot && document.getElementById('sqBoth')?.checked) {
@@ -55462,18 +55533,21 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
     // only the lines in view exist in the page).
     async _sqShot(full, run) {
         const s = this._sq, card = document.querySelector('#gbSeqModal .sq-card');
-        if (!s || !card) return;
+        if (!s || !card || this._sqShotBusy) return;
+        this._sqShotBusy = true;
         const sc = document.getElementById('sqScroll'), prot = document.getElementById('sqProt');
         const MAX_PX = 6000, all = Math.ceil(s.m.seq.length / this._sqL) * this._sqLineH + 8;
         const top = sc.scrollTop, was = [sc.style.height, prot?.style.height];
-        card.classList.add('sq-shot');
-        sc.style.height = Math.min(all, full ? MAX_PX : sc.clientHeight) + 'px';
-        if (prot && this._sqTwinOn() && (full || prot.scrollHeight <= 420)) prot.style.height = Math.min(prot.scrollHeight, full ? MAX_PX : 420) + 'px';
-        sc.scrollTop = top;
-        this._sqRender();
-        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-        try { await run(card); }
-        finally {
+        try {
+            card.classList.add('sq-shot');
+            sc.style.height = Math.min(all, full ? MAX_PX : sc.clientHeight) + 'px';
+            if (prot && this._sqTwinOn() && (full || prot.scrollHeight <= 420)) prot.style.height = Math.min(prot.scrollHeight, full ? MAX_PX : 420) + 'px';
+            sc.scrollTop = top;
+            this._sqRender();
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            await run(card);
+        } finally {
+            this._sqShotBusy = false;
             card.classList.remove('sq-shot');
             sc.style.height = was[0]; if (prot) prot.style.height = was[1];
             sc.scrollTop = top;
@@ -55492,6 +55566,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         });
         if (!dlg) return;
         const full = dlg.scope === 'full';
+        if (full && Math.ceil(s.m.seq.length / this._sqL) * this._sqLineH > 6000) this.showCopyNotification?.('Long sequence: the image holds the first 300 lines from where you are.');
         await this._sqShot(full, (c) => this.screenshotPopoutWith(c, `${s.st.gene || this._gbGene}_sequence_${s.view}`, Object.assign({}, dlg, { scope: 'visible' })));
     }
 
@@ -55523,8 +55598,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         const unit = s.prot ? 'amino acids' : 'bases', one = s.prot ? 'amino acid' : 'base';
         const r = this._sqSelRange();
         if (!r) { el.innerHTML = `Drag over the sequence to count ${unit}`; el.style.color = ''; return; }
-        let before = 0, n = 0;
-        for (let d = 0; d < r[1]; d++) { if (s.cls[d] & 16) continue; if (d < r[0]) before++; else n++; }
+        const before = s.pre[r[0]], n = s.pre[r[1]] - s.pre[r[0]];
         el.style.color = '#374151';
         el.innerHTML = n ? `<b style="color:#3f6b25;">${n.toLocaleString()} ${n === 1 ? one : unit} selected</b> <span class="sq-m">(position ${(before + 1).toLocaleString()} to ${(before + n).toLocaleString()})</span>` : `0 ${unit} selected`;
         if (n) el.innerHTML += this._sqAaInfo(r[0], r[1]);
@@ -55547,7 +55621,9 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         if (!text) return false;
         const r = this._sqSelRange();
         if (r) { s.ops.push({ t: 'del', a: r[0], b: r[1] }); this._sqApply(); s.caret = this._sqDispAfterDelete(r[0]); window.getSelection()?.removeAllRanges(); }
-        const p = s.caret ?? s.m.seq.length;
+        // No cursor placed yet: type at the top of what is in view, never out of sight at the end.
+        if (s.caret == null) { const sc = document.getElementById('sqScroll'); s.caret = Math.min(s.m.seq.length, Math.floor(sc.scrollTop / this._sqLineH) * this._sqL); }
+        const p = s.caret;
         const lastOp = s.ops[s.ops.length - 1];
         if (!r && lastOp?.t === 'ins' && lastOp.p + lastOp.s.length === p) lastOp.s += text;
         else s.ops.push({ t: 'ins', p, s: text });
@@ -55594,8 +55670,16 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         document.addEventListener('selectionchange', () => { if (modal.style.display !== 'none') { this._sqSelInfo(); this._sqSyncFromSel(); } });
         const close = () => { modal.style.display = 'none'; };
         document.getElementById('sqClose').addEventListener('click', close);
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.style.display !== 'none') { e.stopPropagation(); close(); } }, true);
-        document.getElementById('sqScroll').addEventListener('scroll', () => { cancelAnimationFrame(this._sqRaf); this._sqRaf = requestAnimationFrame(() => this._sqRender()); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.style.display !== 'none' && this._topLayer() === modal) { e.stopPropagation(); close(); } }, true);
+        // A scroll inside the lines already drawn redraws nothing, so a selection survives it.
+        document.getElementById('sqScroll').addEventListener('scroll', () => {
+            cancelAnimationFrame(this._sqRaf);
+            this._sqRaf = requestAnimationFrame(() => {
+                const sc = document.getElementById('sqScroll'), w = this._sqDrawn, H = this._sqLineH;
+                if (w && w.sq === this._sq && Math.floor(sc.scrollTop / H) >= w.first && Math.ceil((sc.scrollTop + sc.clientHeight) / H) <= w.last) return;
+                this._sqRender();
+            });
+        });
         const ov = document.getElementById('sqOverview');
         const ovJump = (e) => {
             const svg = ov.querySelector('svg'); if (!svg || !this._sq) return;
@@ -55622,16 +55706,18 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         document.getElementById('sqPrev').addEventListener('click', () => this._sqStep(-1));
         document.getElementById('sqNext').addEventListener('click', () => this._sqStep(1));
         document.getElementById('sqGo').addEventListener('keydown', (e) => { if (e.key === 'Enter') this._sqGoTo(parseInt(e.target.value, 10) || 1); });
-        document.getElementById('sqCopyAll').addEventListener('click', () => this._sqCopy(this._sqText(), this._sq.ops.length ? 'the whole edited sequence' : 'the whole sequence'));
+        document.getElementById('sqCopyAll').addEventListener('click', () => this._sq && this._sqCopy(this._sqText(), this._sq.ops.length ? 'the whole edited sequence' : 'the whole sequence'));
         document.getElementById('sqCopyRange').addEventListener('click', () => {
+            if (!this._sq) return;
             const txt = this._sqText();
             const a = Math.max(1, parseInt(document.getElementById('sqFrom').value, 10) || 1), b = Math.min(txt.length, parseInt(document.getElementById('sqTo').value, 10) || txt.length);
             if (b < a) return;
             this._sqCopy(txt.slice(a - 1, b), `${a.toLocaleString()}..${b.toLocaleString()} (${(b - a + 1).toLocaleString()} ${this._sq.prot ? 'aa' : 'bases'})`);
         });
         document.getElementById('sqFasta').addEventListener('click', () => {
-            const s = this._sq, gene = this._gbGene;
-            const edited = s.ops.length > 0;
+            const s = this._sq;
+            if (!s) return;
+            const gene = s.st.gene || this._gbGene, edited = s.ops.length > 0;
             const head = `${gene} ${s.t.tx.id}${s.t.tx.version ? '.' + s.t.tx.version : ''} ${{ genomic: 'genomic, transcript and 1 kb flanks, gene strand', 'genomic-gene': 'genomic, whole gene region, gene strand', mrna: 'mRNA', cds: 'CDS', protein: 'protein' }[s.view]} GRCh38${edited ? ` (edited: +${s.nIns} / -${s.nDel})` : ''}`;
             this.downloadFile(this._gbFasta(head, this._sqText()), `${gene}_${s.view}${edited ? '_edited' : ''}.fa`, 'text/plain');
         });
@@ -55732,7 +55818,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         document.getElementById('sqUndo').addEventListener('click', () => this._sqUndo());
         document.getElementById('sqDiscard').addEventListener('click', () => {
             const s = this._sq; if (!s?.ops.length) return;
-            s.ops.length = 0; s.caret = null;
+            s.ops.length = 0; s.caret = null; this._sqApply(); if (this._sqEditing) { const sc = document.getElementById('sqScroll'); s.caret = Math.min(s.m.seq.length, Math.floor(sc.scrollTop / this._sqLineH) * this._sqL); }
             this._sqAfterEdit();
         });
     }
