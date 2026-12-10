@@ -10542,8 +10542,10 @@ class CorrelationExplorer {
         // Reset network settings to defaults when running new analysis, UNLESS
         // this run is recreating a saved figure: the restore just wrote the
         // saved font/node/edge/color settings into these controls, and the
-        // reset was silently erasing them before the network drew.
-        if (!this._pendingNetworkSettings) this.resetNetworkSettings();
+        // reset was silently erasing them before the network drew. It waits
+        // until the run is known to draw: a canceled cutoff table must leave
+        // the network on screen with its settings.
+        const resetLook = !this._pendingNetworkSettings;
 
         // Auto-load manual stats if the manual textarea has content (beyond
         // default header), but only from the With Stats tab: otherwise a list
@@ -10627,14 +10629,18 @@ class CorrelationExplorer {
         setTimeout(() => {
             try {
                 const scanOut = askCutoff ? {} : null;
+                const before = { basis: this._runBasis, cache: this._exprVectorCache };
                 const results = this.calculateCorrelations(geneList, mode, cutoff, minN, minSlope, cellLineIndices, expandNetwork, includeGrowthRate, scanOut);
                 // Too many correlations for a readable figure: the table of
                 // cutoffs comes first, and the network is drawn from its pick.
                 const nNow = results.correlations?.length || 0;
-                if (scanOut?.rows && (forceTable ? scanOut.rows[0].correlations > 0 : results.success && nNow > this._NET_READABLE)) {
+                if (scanOut?.rows && ((forceTable && scanOut.rows[0].correlations > 0) || (results.success && nNow > this._NET_READABLE))) {
+                    // Nothing is drawn yet, so what describes the network on screen stays as it was.
+                    this._runBasis = before.basis; this._exprVectorCache = before.cache;
                     this._showCutoffTable(scanOut.rows, cutoff, nNow, geneList.length);
                     return;
                 }
+                if (resetLook) this.resetNetworkSettings();
                 this.results = results;
                 // Record the filters these results were computed under. The
                 // banner used to read the live dropdowns, so changing a filter
@@ -10693,9 +10699,9 @@ class CorrelationExplorer {
             this.showStatus('info', 'Compare cutoffs is available for gene set analysis.');
             return;
         }
+        // Read and cleared by the run itself, which may first wait for data.
         this._cutoffTableAsked = true;
         this.runAnalysis();
-        this._cutoffTableAsked = false;
     }
 
     // Lists what each cutoff would keep and draws the network at the picked
@@ -10755,7 +10761,13 @@ class CorrelationExplorer {
         };
         const onKey = (e) => {
             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
-            if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); draw(); }
+            if (e.key === 'Enter') {
+                e.preventDefault(); e.stopPropagation();
+                if (e.target?.closest?.('#cutoffTableCancel')) { cancel(); return; }
+                const row = e.target?.closest?.('tr[data-cutoff]');
+                if (row) { picked = parseFloat(row.dataset.cutoff); mark(); }
+                draw();
+            }
         };
         const close = () => {
             document.removeEventListener('keydown', onKey, true);
@@ -25522,7 +25534,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             plotEl._compClickWired = true;
             plotEl.on('plotly_click', (ev) => {
                 const name = ev?.points?.[0]?.text;
-                if (!name || typeof name !== 'string') return;
+                if (!name || typeof name !== 'string' || ev.event?.shiftKey) return;
                 const look = this._compLook((this._compLast || []).flatMap(x => x.res?.data || []));
                 const d = (this._compLast || []).flatMap(x => x.res?.data || []).find(q => q.cellLineName === name);
                 if (d && look.isHl(d)) this.removeHighlight(name);
@@ -25787,7 +25799,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         this._aiCompilation = {
             grid: `${this._compState.rows} x ${this._compState.cols}`,
             filters: (document.getElementById('scatterActiveFilters')?.innerText || '').replace(/[×✕▾▼]/g, '').replace(/\s+/g, ' ').trim().replace(/^none$/i, ''),
-            colorBy: colorBy || null,
+            colorBy: ({ growth: 'growth in culture (cellLineMetadata[id].growthInCulture)', medium: 'culture medium family (cellLineMetadata[id].culture.mediumFamily)' }[colorBy] || colorBy) || null,
             highlighted: [...new Set(panels.flatMap(({ res }) => res.data.filter(d => hl(d.cellLineName, d.cellLineId) || this.clickedCells?.has(d.cellLineName)).map(d => d.cellLineId)))],
             panels: panels.map(({ p, res }, i) => ({
                 panel: i + 1, x: { gene: p.xg, measure: word(p.xt) }, y: { gene: p.yg, measure: word(p.yt) },
@@ -36161,7 +36173,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             else if (key === 'measure' || key === 'data-type') { out.opts.measure = MEAS[val.toLowerCase()] || 'ge'; out.applied.push(`measure: ${out.opts.measure}`); }
             else if (key === 'tissue' || key === 'lineage') { out.opts.tissue = val; out.applied.push(`tissue: ${val}`); }
             else if (key === 'disease' || key === 'subtype') { out.opts.disease = val; out.applied.push(`disease: ${val}`); }
-            else if (key === 'color-by' || key === 'color-by') {
+            else if (key === 'color-by' || key === 'colour-by') {
                 const cb = val.toLowerCase();
                 out.opts.colorBy = /growth|adher|suspen/.test(cb) ? 'growth' : /medi|culture/.test(cb) ? 'medium' : cb;
                 out.applied.push(`color by: ${val}`);
@@ -37041,7 +37053,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const geHighlight = this._geSelectionHighlight instanceof Set ? this._geSelectionHighlight : null;
             context = {
                 type: 'gene_effect_analysis', gene, plotType: this.currentGEView || 'tissue',
-                stratification: hotspotF || (this.geneEffectViewMode === 'mutation' && mr?.hotspotGene) || 'tissue',
+                stratification: hotspotF || (this.geneEffectViewMode === 'mutation' && mr?.hotspotGene) || ({ growth: 'growth in culture (cellLineMetadata[id].growthInCulture)', medium: 'culture medium family (cellLineMetadata[id].culture.mediumFamily)', subtype: 'subtype' }[this._geGroupMode] || 'tissue'),
                 stratificationKind: this.geneEffectViewMode === 'mutation' ? this._aiAlterationWord(mr) : null,
                 measure: (this.geneEffectViewMode === 'mutation'
                     ? mr?.metric === 'expr'
@@ -37108,7 +37120,9 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 // (setGeScopeMode). That toggle changes what a row IS, so a
                 // reader has to be told which one it's looking at.
                 const groupCount = this.currentGEStats?.length ?? null;
-                const groupKind = tissueF
+                const groupKind = this._geGroupMode === 'growth' ? 'growth in culture group (Adherent / Suspension / Mixed / not recorded)'
+                    : this._geGroupMode === 'medium' ? 'culture medium family'
+                    : tissueF
                     ? (this._geSplitByOncotree ? 'Oncotree disease within ' + tissueF : 'primary disease within ' + tissueF)
                     : 'tissue lineage';
                 context.plotDescribesWhat = `A box plot, one row per ${groupKind}${groupCount != null ? ` (${groupCount} rows)` : ''}. The x axis is ${gene} gene effect.`
@@ -37190,7 +37204,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 customCLCount ? `custom CL list (n=${customCLCount})` : ''
             ].filter(Boolean);
             context.plotDescribesWhat = `A scatter plot. Each point is a cell line. X axis is ${xLabel}, Y axis is ${yLabel}. ${n.toLocaleString()} points.`
-                + (colorBy ? ` Points are colored by ${colorBy}.` : '')
+                + (colorBy ? ` Points are colored by ${({ growth: 'growth in culture', medium: 'culture medium' }[colorBy] || colorBy)}.` : '')
                 + (clickedLabelled?.length ? ` ${clickedLabelled.length} point(s) carry a visible name label because they were clicked on screen; every other point is unlabeled but present.` : '')
                 + (this._gateFilter ? ` Only the cell lines inside gate ${this._gateFilter.gate} are plotted; the rest of the panel is excluded.` : '');
             description = axesKnown
@@ -38168,7 +38182,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             }
         }
         context.nCellLines = n;
-        context.app = 'Correlate V2';
+        context.app = this._methodsMeta().app;
         context.dataSource = 'DepMap 26Q1';
         context.date = new Date().toISOString().slice(0, 10);
 
@@ -38271,6 +38285,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             // one export away.
             const _gr = this._exportGrowthRate?.[cl] ?? this.growthRateData?.[cl];
             if (_gr !== undefined && _gr !== null && !isNaN(_gr)) entry.growthRate = parseFloat(Number(_gr).toFixed(4));
+            const _gp = this.cellLineMetadata?.growthPattern?.[cl];
+            if (_gp && _gp !== 'Unknown') entry.growthInCulture = _gp;
             const mutations = _mutByCl.get(cl) || {};
             // Tag polymorphic loci (HLA / MIC / KIR) so the LLM knows the
             // call is suspect, these regions accumulate "mutations" that
@@ -39282,7 +39298,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         };
 
         const exportData = {
-            _description: 'Correlate V2, Unified Data Export (gzipped). Same shape regardless of source view (gene effect / scatter / mutation analysis / correlation / cluster / expression correlate). The `context` field tells you which view this came from. Schema 3.5 adds context.plotDescribesWhat (a plain-text statement of what the on-screen picture showed, present for every source) and context.companionImage (the filename of a picture saved alongside this file, when one could be produced).',
+            _description: this._methodsMeta().app + ', Unified Data Export (gzipped). Same shape regardless of source view (gene effect / scatter / mutation analysis / correlation / cluster / expression correlate). The `context` field tells you which view this came from. Schema 3.5 adds context.plotDescribesWhat (a plain-text statement of what the on-screen picture showed, present for every source) and context.companionImage (the filename of a picture saved alongside this file, when one could be produced).',
             schemaVersion: '3.6',
             nTotal: cellLines.length,
             dataStructure: {
@@ -39304,6 +39320,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             // say") or silently invents it; with it, it can name the gap and
             // ask for the one extra export that would close it.
             notIncluded: {
+                hlaTypes: 'HLA allele typing (HLA-A, -B, -C, -DRB1, -DQA1, -DQB1, -DPA1, -DPB1 per cell line) and the class II expression call are NOT here. A filter id such as "hla_A*02:01" or "hla_class2_expr" in the cohort description means the cell lines were chosen on them. The user can read them in the cell line Wiki (HLA type) or the HLA types panel of the Cell Line Browser.',
                 _readMe: 'Data the app holds but this file does not carry. If any of it would materially change the answer, say so and tell the user exactly which of these to fetch, rather than guessing or treating the absence as evidence.',
                 drugResponse: 'PRISM Repurposing drug sensitivity (AUC per cell line per compound) is NOT here. The user can get it from the Cell Line Browser: sort by "Drug response (PRISM AUC)", pick the compound, then "List on screen: CSV" for the visible cohort with its AUC values.',
                 fullCopyNumber: 'The genome-wide relative-CN matrix (~19 000 genes) is NOT here. What IS carried per line: the curated amplification / deletion calls (cellLineMetadata[id].cnEvents), plus, in views built around a focal gene, that gene\'s relative copy number. Per-gene values can be added from the Cell Line Browser copy-number sort.',
@@ -39743,6 +39760,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                         say(has(m => m?.cnEvents), 'curated amplification / deletion calls, at cellLineMetadata[id].cnEvents'),
                         say(has(m => m?.clinicalFusions?.length), 'curated driver fusion calls, at cellLineMetadata[id].clinicalFusions'),
                         say(has(m => m?.growthRate != null), 'proliferation rate, at cellLineMetadata[id].growthRate'),
+                        say(has(m => m?.growthInCulture), 'growth in culture (Adherent / Suspension / Mixed, from the DepMap Model table; how the line grows in the dish, not a rate; absent where not recorded), at cellLineMetadata[id].growthInCulture'),
                         say(has(m => m?.signatures?.ploidy != null), 'ploidy / genome-instability signatures, at cellLineMetadata[id].signatures'),
                         say(has(m => m?.retroelements), 'retroelement transcription (LINE-1 / HERV-K / SVA, CPM), at cellLineMetadata[id].retroelements. Only 669 of the 1,208 panel lines have a public alignment to measure it from, so a line without it was NOT measured, which is not the same as measuring zero'),
                         say(has(m => m?.interferonScore != null), 'interferon score (mean z across a curated ISG panel, 0 is the panel average), at cellLineMetadata[id].interferonScore'),
@@ -43482,7 +43500,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     async submitToEnrichr(genes) {
         const formData = new FormData();
         formData.append('list', genes.join('\n'));
-        formData.append('description', 'Correlate V2');
+        formData.append('description', this._methodsMeta().app);
 
         const addRes = await fetch('https://maayanlab.cloud/Enrichr/addList', {
             method: 'POST',
@@ -46863,9 +46881,13 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // and is hidden. The filter being counted is excluded from that test so a
         // selected filter never vanishes.
         const baseSet = new Set(this._clbBaseFilteredLines());
+        // Picks of one kind (literature use, cell banks) are alternatives, so a
+        // filter is counted without the other picks of its own kind.
+        const altGroups = (this._clbAltGroups ||= Object.values(this._CLB_ACCESS_MENUS()).map(m => new Set(m.ids)));
         const passesOther = (cl, exclId) => {
+            const own = altGroups.find(g => g.has(exclId));
             for (const [id, state] of states) {
-                if (id === exclId) continue;
+                if (id === exclId || (own && state === 'include' && own.has(id))) continue;
                 const inSet = mem[id]?.has(cl);
                 if (state === 'include' && !inSet) return false;
                 if (state === 'exclude' && inSet) return false;
@@ -46898,7 +46920,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             + `<a href="#" id="clbCollectionsClear" style="color:#6b7280; text-decoration:none; font-size:10px;">clear all</a>`
             + `</span>`
             + `</div>`
-            + `<div style="font-size:10px; color:#6b7280; margin-bottom:8px;">Click <b style="color:#4c782e;">+</b> to require, <b style="color:#991b1b;">−</b> to exclude. Multiple quick filters combine with AND. <b>Hover any filter name for how it's defined.</b></div>`;
+            + `<div style="font-size:10px; color:#6b7280; margin-bottom:8px;">Click <b style="color:#4c782e;">+</b> to require, <b style="color:#991b1b;">−</b> to exclude. Quick filters combine with AND; several literature use or cell bank picks are alternatives. <b>Hover any filter name for how it's defined.</b></div>`;
 
         // One-line explainers for categories whose name is jargon-heavy.
         // Rendered as italic gray text below the category header so the user
@@ -49771,7 +49793,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             if (search) {
                 const name = this.getCellLineName(cl).toLowerCase();
                 const lin = this.getCellLineLineage(cl).toLowerCase();
-                if (!name.includes(search) && !lin.includes(search) && !cl.toLowerCase().includes(search)) continue;
+                if (!name.includes(search) && !lin.includes(search) && !cl.toLowerCase().includes(search) && !this._clbLooseHit(name, search)) continue;
             }
             if (collectionStates && collectionStates.size > 0 && !this._clbPassesCollections(cl, skipPrefix)) continue;
             set.add(cl);
@@ -49971,6 +49993,12 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // Included literature-use picks are alternatives of each other, and so
     // are included cell-bank picks: one cell line has one literature class,
     // and "ATCC or DSMZ" is what picking two banks means.
+    // MDA-MB-231 finds MDAMB231: names are matched without their punctuation too.
+    _clbLooseHit(name, search) {
+        const q = search.replace(/[^a-z0-9]/g, '');
+        return q.length >= 2 && name.replace(/[^a-z0-9]/g, '').includes(q);
+    }
+
     _clbPassesCollections(cl, skipPrefix = null) {
         const states = this._clbCollectionStates;
         if (!states || !states.size) return true;
@@ -50020,7 +50048,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             if (search) {
                 const name = this.getCellLineName(cl).toLowerCase();
                 const lin = this.getCellLineLineage(cl).toLowerCase();
-                if (!name.includes(search) && !lin.includes(search) && !cl.toLowerCase().includes(search)) return false;
+                if (!name.includes(search) && !lin.includes(search) && !cl.toLowerCase().includes(search) && !this._clbLooseHit(name, search)) return false;
             }
             return true;
         });
@@ -52382,7 +52410,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
     _clbMeasuredInSortOrder() {
         const map = this._clbListValues;
         const mode = this._clbSortMode;
-        if (!map || mode === 'name' || mode === 'tissue') return null;
+        if (!map || ['name', 'tissue', 'growth', 'origin', 'medium'].includes(mode)) return null;
         const out = [];
         for (const cl of (this._clbVisibleCellLines || [])) {
             const v = map.get(cl);
@@ -60627,7 +60655,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             holder.innerHTML = `<h1 style="color:#4c782e;margin:0 0 4px;font-size:22px;">${title}</h1>
                 <div style="font-size:11px;color:#6b7280;margin-bottom:16px;">${subtitle}</div>
                 ${clone.innerHTML}
-                <div style="margin-top:20px;font-size:10px;color:#9ca3af;">Generated ${date} by Correlate V2, ${opts.credit || 'data from DepMap 26Q1 and Cellosaurus'}.</div>`;
+                <div style="margin-top:20px;font-size:10px;color:#9ca3af;">Generated ${date} by ${this._methodsMeta().app}, ${opts.credit || 'data from DepMap 26Q1 and Cellosaurus'}.</div>`;
             document.body.appendChild(holder);
 
             const JS = window.jspdf?.jsPDF || window.jsPDF;
@@ -74934,7 +74962,7 @@ ${clone.innerHTML}
                 ? `${searchTerms.length} search term${searchTerms.length === 1 ? ' was' : 's were'} typed into the cell-line search box, and matching points are drawn in orange on top of the same data. `
                 : 'No cell-line search was active, so no points are picked out in orange. ')
             + (clicked ? `${clicked} point${clicked === 1 ? ' carries' : 's carry'} a name label because ${clicked === 1 ? 'it was' : 'they were'} clicked on screen. ` : 'No points were clicked, so no names are drawn beside them. ')
-            + (colorBy ? `Points are colored by ${colorBy}. ` : 'Points are not colored by any category. ')
+            + (colorBy ? `Points are colored by ${({ growth: 'growth in culture', medium: 'culture medium' }[colorBy] || colorBy)}. ` : 'Points are not colored by any category. ')
             + (overlayHot ? `Points are split by ${overlayHot} hotspot mutation status as an overlay. ` : '')
             + (overlayFus ? `Points are split by ${overlayFus} fusion status as an overlay. ` : '')
             + (this._gateA?.length || this._gateB?.length
@@ -75497,7 +75525,8 @@ ${clone.innerHTML}
         const sortMode = this._clbSortMode || 'name';
         const sortWord = {
             name: 'cell line name', ge: 'gene effect for the chosen gene', expr: 'expression of the chosen gene',
-            drug: 'drug response', ifn: 'interferon signature score', retro: 'retroelement signal'
+            drug: 'drug response', ifn: 'interferon signature score', retro: 'retroelement signal',
+            growth: 'growth in culture', pubs: 'literature use (papers)', medium: 'culture medium', origin: 'primary or metastasis', tissue: 'tissue'
         }[sortMode] || sortMode;
         const sortGene = v('clbSortGene');
 
