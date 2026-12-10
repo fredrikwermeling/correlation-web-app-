@@ -1422,6 +1422,7 @@ class CorrelationExplorer {
                 scopeLineage: this._geScopeLineage || '',
                 splitByOncotree: !!this._geSplitByOncotree,
                 groupByMedium: !!this._geGroupByMedium,
+                groupByGrowth: !!this._geGroupByGrowth,
                 selectionHighlight: this._geSelectionHighlight?.size ? [...this._geSelectionHighlight] : null,
                 customCellLines: this._customCellLineFilterGE?.size ? [...this._customCellLineFilterGE] : null };
         } else if (kind === 'scatter') {
@@ -1610,6 +1611,8 @@ class CorrelationExplorer {
             this._geSplitByOncotree = !!popout.splitByOncotree;
             this._geGroupByMedium = !!popout.groupByMedium;
             const gbm = document.getElementById('geGroupByMedium'); if (gbm) gbm.checked = this._geGroupByMedium;
+            this._geGroupByGrowth = !!popout.groupByGrowth && !this._geGroupByMedium;
+            const gbg = document.getElementById('geGroupByGrowth'); if (gbg) gbg.checked = this._geGroupByGrowth;
             if (popout.selectionHighlight?.length) this._geSelectionHighlight = new Set(popout.selectionHighlight);
             if (popout.customCellLines?.length) {
                 this._customCellLineFilterGE = new Set(popout.customCellLines);
@@ -22148,7 +22151,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 Object.assign(mk, { cmin: 0, cmax: 1, colorscale: [[0, '#cbd5e1'], [0.5, '#cbd5e1'], [0.5, '#2563eb'], [1, '#2563eb']] });
                 Object.assign(mk.colorbar, { tickvals: [0.25, 0.75], ticktext: [`Intact: ${vs.length - nLost}`, `Lost: ${nLost}`], len: 0.22 });
             }
-        } else if (colorByCategory === 'tissue' || colorByCategory === 'subtype' || colorByCategory === 'disease' || colorByCategory === 'medium') {
+        } else if (colorByCategory === 'tissue' || colorByCategory === 'subtype' || colorByCategory === 'disease' || colorByCategory === 'medium' || colorByCategory === 'growth') {
             // Color by tissue, subtype, disease or culture medium
             const categoryMap = {};
             filteredData.forEach(d => {
@@ -22891,7 +22894,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
 
         // Build category map for color-by mode (shared across panels)
         let categoryOrder = null;
-        if (colorByCategory === 'tissue' || colorByCategory === 'subtype' || colorByCategory === 'disease' || colorByCategory === 'medium') {
+        if (colorByCategory === 'tissue' || colorByCategory === 'subtype' || colorByCategory === 'disease' || colorByCategory === 'medium' || colorByCategory === 'growth') {
             const catCounts = {};
             filteredData.forEach(d => {
                 const cat = this._colorByGroup(d, colorByCategory);
@@ -24813,7 +24816,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const order = [...cnt.entries()].filter(([, n]) => n >= minN).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([g]) => g);
         const keep = new Set(order);
         const mode = this._geGroupMode;
-        return { rows: rows.filter(r => keep.has(r.group)), order, by: mode === 'medium' ? 'culture medium' : mode === 'subtype' ? 'subtype' : 'tissue' };
+        return { rows: rows.filter(r => keep.has(r.group)), order, by: mode === 'medium' ? 'culture medium' : mode === 'growth' ? 'growth in culture' : mode === 'subtype' ? 'subtype' : 'tissue' };
     }
 
     // One gene's value per cell line, in the measure asked for.
@@ -25061,7 +25064,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                         <label>Tissue ${sel('compTissue', 'Same as the correlation plot\'s tissue filter')}</label>
                         <label>Subtype ${sel('compSubtype', 'Same as the correlation plot\'s subtype filter')}</label>
                         <label>Mutation color ${sel('compHot', 'Color points by this gene\'s mutation status')}</label>
-                        <label>Color by ${sel('compColorBy', 'Color points by group', '<option value="">none</option><option value="tissue">Tissue</option><option value="subtype">Subtype</option><option value="disease">Disease</option><option value="medium">Culture medium</option>')}</label>
+                        <label>Color by ${sel('compColorBy', 'Color points by group', '<option value="">none</option><option value="tissue">Tissue</option><option value="subtype">Subtype</option><option value="disease">Disease</option><option value="medium">Culture medium</option><option value="growth">Growth in culture</option>')}</label>
                         <button type="button" class="btn btn-outline btn-sm" id="compGroups" style="font-size:10px; padding:1px 6px; min-width:122px; visibility:hidden;" title="Pick which groups are colored; the rest turn gray">Groups...</button>
                         <span style="display:inline-flex; gap:4px; align-items:center; white-space:nowrap;"><label title="Typed names and cell lines clicked in the plots">Highlight <input type="text" id="compHl" placeholder="cell lines, comma separated" autocomplete="off" style="width:130px; font-size:11px; padding:2px 6px; border:1px solid #d1d5db; border-radius:4px;"></label>
                         <button type="button" class="btn btn-outline btn-sm" id="compHlCopy" style="font-size:10px; padding:1px 6px;" title="Copy the highlighted cell line names">Copy</button>
@@ -28078,7 +28081,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // numbers are not left to be guessed at.
     _legendTitleText(mode) {
         const stat = document.getElementById('colorByLegendStat')?.value || 'none';
-        const what = mode === 'subtype' ? 'Subtype' : mode === 'disease' ? 'Disease' : mode === 'medium' ? 'Medium' : 'Tissue';
+        const what = mode === 'subtype' ? 'Subtype' : mode === 'disease' ? 'Disease' : mode === 'medium' ? 'Medium' : mode === 'growth' ? 'Growth in culture' : 'Tissue';
         if (stat === 'r') return `${what} (n, r within group)`;
         if (stat === 'mean') return `${what} (n, average x, y)`;
         if (stat === 'median') return `${what} (n, median x, y)`;
@@ -28100,7 +28103,14 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             return this.cellLineMetadata?.primaryDisease?.[id] || lineage;
         }
         if (mode === 'medium') return this._mediumFamilyLabel(id);
+        if (mode === 'growth') return this._growthLabel(id);
         return lineage;
+    }
+
+    // How a cell line grows in culture, as a group label.
+    _growthLabel(cl) {
+        const g = this.cellLineMetadata?.growthPattern?.[cl];
+        return g === 'Adherent' || g === 'Suspension' || g === 'Mixed' ? g : 'Growth not recorded';
     }
 
     // The culture-medium family of a line as a group label, with the lines
@@ -32745,8 +32755,17 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         return primary || 'Unknown';
     }
 
+    // By medium and By growth are two ways to replace the tissue grouping, so
+    // ticking one clears the other.
     setGeGroupByMedium(on) {
         this._geGroupByMedium = !!on;
+        if (on) { this._geGroupByGrowth = false; const o = document.getElementById('geGroupByGrowth'); if (o) o.checked = false; }
+        if (this.currentGeneEffect) this.renderGeneEffectByTissue();
+    }
+
+    setGeGroupByGrowth(on) {
+        this._geGroupByGrowth = !!on;
+        if (on) { this._geGroupByMedium = false; const o = document.getElementById('geGroupByMedium'); if (o) o.checked = false; }
         if (this.currentGeneEffect) this.renderGeneEffectByTissue();
     }
 
@@ -33317,6 +33336,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     _resetGEFilters() {
         this._geGroupByMedium = false;
         const gbm = document.getElementById('geGroupByMedium'); if (gbm) gbm.checked = false;
+        this._geGroupByGrowth = false;
+        const gbg = document.getElementById('geGroupByGrowth'); if (gbg) gbg.checked = false;
         document.getElementById('geTissueFilter').value = '';
         document.getElementById('geSubtypeFilter').value = '';
         // Stays visible (reading "All subtypes") so the filter row always
@@ -33517,11 +33538,13 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // still narrows the cohort, which is how medium is tested WITHIN a
         // tissue rather than across lineages that differ in medium anyway.
         const byMedium = !cmpSel && !!this._geGroupByMedium;
+        const byGrowth = !cmpSel && !byMedium && !!this._geGroupByGrowth;
         const keyOf = (d) => byMedium
             ? this._mediumFamilyLabel(d.cellLineId)
+            : byGrowth ? this._growthLabel(d.cellLineId)
             : groupBySubtype ? this._geGroupOf(d.cellLineId) : (d.lineage || 'Unknown');
         this._geGroupKeyOf = keyOf;
-        this._geGroupMode = byMedium ? 'medium' : groupBySubtype ? 'subtype' : 'tissue';
+        this._geGroupMode = byMedium ? 'medium' : byGrowth ? 'growth' : groupBySubtype ? 'subtype' : 'tissue';
         data.forEach(d => {
             const groupKey = cmpSel
                 ? (cmpSel.has(d.cellLineId) ? this._geCompareSides.selLabel : this._geCompareSides.cmpLabel)
@@ -34171,7 +34194,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const sortIcon = ' ↕';
 
         if (mode === 'tissue') {
-            const groupLabel = this._geGroupMode === 'medium' ? 'Culture medium' : this._geGroupBySubtype ? 'Disease Subtype' : 'Cancer Type';
+            const groupLabel = this._geGroupMode === 'medium' ? 'Culture medium' : this._geGroupMode === 'growth' ? 'Growth in culture' : this._geGroupBySubtype ? 'Disease Subtype' : 'Cancer Type';
             const gene = this.currentGeneEffect?.gene || '';
             const _isGr = gene === 'Growth Rate';
             const _isGs = !_isGr && !this.geneIndex.has(gene?.toUpperCase?.());
@@ -36069,6 +36092,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             interferon: 'ifn', ifn: 'ifn', isg: 'ifn',
             retroelement: 'retro', retro: 'retro', 'line-1': 'retro', line1: 'retro',
             medium: 'medium', culture: 'medium', 'culture-medium': 'medium', media: 'medium',
+            growth: 'growth', 'growth-pattern': 'growth', adherent: 'growth', suspension: 'growth',
             literature: 'pubs', papers: 'pubs', publications: 'pubs', pubs: 'pubs', popularity: 'pubs',
             name: 'name'
         };
@@ -36098,7 +36122,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             else if (key === 'disease' || key === 'subtype') { out.opts.disease = val; out.applied.push(`disease: ${val}`); }
             else if (key === 'color-by' || key === 'color-by') {
                 const cb = val.toLowerCase();
-                out.opts.colorBy = /medi|culture/.test(cb) ? 'medium' : cb;
+                out.opts.colorBy = /growth|adher|suspen/.test(cb) ? 'growth' : /medi|culture/.test(cb) ? 'medium' : cb;
                 out.applied.push(`color by: ${val}`);
             }
             else if (key === 'sort' || key === 'sort-by') {
@@ -45170,6 +45194,26 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         return isNaN(v) ? null : v;
     }
 
+    // mRNA level of one HLA gene in a cell line, and the share of cell lines
+    // with expression data that lie below it. null without data.
+    _hlaExprInfo(g, id) {
+        if (!this.expressionLoaded) return null;
+        if (!this._hlaClIdx) this._hlaClIdx = new Map(this.metadata.cellLines.map((c, i) => [c, i]));
+        const gene = `HLA-${g}`, i = this._hlaClIdx.get(id);
+        const v = i == null ? NaN : this.getExpressionValueByGEIndex(gene, i);
+        if (isNaN(v)) return null;
+        const cache = (this._hlaExprSorted ||= {});
+        if (!cache[g]) {
+            const all = [];
+            for (let k = 0; k < this.metadata.cellLines.length; k++) { const w = this.getExpressionValueByGEIndex(gene, k); if (!isNaN(w)) all.push(w); }
+            cache[g] = all.sort((a, b) => a - b);
+        }
+        const arr = cache[g];
+        let lo = 0, hi = arr.length;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; }
+        return { v, pct: arr.length > 1 ? 100 * lo / (arr.length - 1) : 0, n: arr.length };
+    }
+
     _hlaSources() {
         const a = (h, t) => `<a href="${h}" target="_blank" rel="noopener" style="color:#3730a3;">${t} &#8599;</a>`;
         return `<div style="margin-top:10px; padding:7px 10px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px; font-size:11px; line-height:1.5; color:#4b5563;">`
@@ -45293,7 +45337,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // Set (or with no id, just apply) an HLA pick, then redraw the browser's
     // filters and this panel.
     _hlaSetPick(id, state) {
-        if (id) { if (state) this._clbCollectionStates.set(id, state); else this._clbCollectionStates.delete(id); }
+        if (id) { if (state) { if (state === 'include') this._hlaClass2Guard(id); this._clbCollectionStates.set(id, state); } else this._clbCollectionStates.delete(id); }
         this._renderCollectionPanel();
         this.renderCellLineList();
         this.openHlaPanel();
@@ -45306,17 +45350,29 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         const x = this._hlaOf(cellLineId);
         if (!x) return `<div style="padding:8px 10px; background:#f3f4f6; border-left:3px solid #9ca3af; font-size:11px; color:#4b5563;"><b>Not typed.</b> This cell line has no public read file in the CCLE collection, so its HLA alleles could not be determined.</div>` + this._hlaSources();
         const dra = this._hlaClass2Expr(cellLineId);
+        const lowC1 = [];
+        const exprCell = (g) => {
+            const e = this._hlaExprInfo(g, cellLineId);
+            if (!e) return '<span class="gb-m">no data</span>';
+            const c2 = this._hlaIsClass2(g);
+            const off = c2 && e.v < 1, low = !c2 && e.pct < 10;
+            if (low) lowC1.push(`HLA-${g}`);
+            const bar = `<span style="display:inline-block; width:60px; height:6px; background:#e5e7eb; border-radius:3px; vertical-align:middle; margin:0 6px 1px 0;" title="Where this cell line sits among the ${e.n.toLocaleString()} cell lines with expression data"><span style="display:block; width:${Math.max(2, Math.round(e.pct))}%; height:6px; border-radius:3px; background:${off ? '#d1d5db' : low ? '#d97706' : '#6ba544'};"></span></span>`;
+            return `<span style="white-space:nowrap;">${bar}<b${off ? ' style="color:#9ca3af;"' : low ? ' style="color:#b45309;"' : ''}>${e.v.toFixed(1)}</b> <span class="gb-m">${off ? 'not expressed' : `${low ? 'low, ' : ''}above ${Math.round(e.pct)}% of cell lines`}</span></span>`;
+        };
+        const showExpr = this.expressionLoaded;
         const rows = H.genes.filter(g => x.genes[g]).map(g => {
             const v = x.genes[g];
             const note = v.differ ? `RNA gives ${this.esc(this._hlaFmt(g, v.rna))}` : v.alleles.length === 1 ? 'one allele found' : '';
-            return [`<b>HLA-${g}</b>`, this.esc(this._hlaFmt(g, v.alleles)), v.dna && v.rna ? (v.differ ? 'DNA' : 'RNA and DNA') : v.dna ? 'DNA' : 'RNA', note ? `<span class="gb-m">${note}</span>` : ''];
+            return [`<b>HLA-${g}</b>`, this.esc(this._hlaFmt(g, v.alleles)), ...(showExpr ? [exprCell(g)] : []), v.dna && v.rna ? (v.differ ? 'DNA' : 'RNA and DNA') : v.dna ? 'DNA' : 'RNA', note ? `<span class="gb-m">${note}</span>` : ''];
         });
+        const c1Warn = lowC1.length ? `<div style="margin-top:8px; padding:8px 10px; background:#fffbeb; border-left:3px solid #d97706; font-size:11px; color:#92400e;"><b>Low class I expression:</b> ${lowC1.join(', ')} ${lowC1.length === 1 ? 'is' : 'are'} in the lowest tenth of cell lines, so ${lowC1.length === 1 ? 'its alleles' : 'their alleles'} may be presented weakly.</div>` : '';
         const c2 = dra == null ? '' : dra >= 3
             ? `<div style="margin-top:8px; font-size:11px; color:#4b5563;">Class II is expressed in this cell line (HLA-DRA ${dra.toFixed(1)} log2 TPM+1).</div>`
             : `<div style="margin-top:8px; padding:8px 10px; background:#f3f4f6; border-left:3px solid #9ca3af; font-size:11px; color:#4b5563;"><b>Class II is not expressed</b> at baseline (HLA-DRA ${dra.toFixed(1)} log2 TPM+1), so the class II alleles below describe the genotype only.</div>`;
         return `<p style="margin:0 0 8px; font-size:11px; color:#6b7280;">HLA alleles typed from this cell line's public CCLE reads of the HLA region${x.hasRna && x.hasDna ? ', from RNA and from DNA' : x.hasDna ? ', from DNA (no RNA file)' : ', from RNA (no DNA file)'}. The DNA call is shown when there is one. One allele means the cell line is homozygous or has lost one copy.</p>`
-            + c2
-            + this._gbTable(['Gene', 'Alleles', 'Found in', ''], rows).replace('gb-table"', 'gb-table gb-table-left"')
+            + c1Warn + c2
+            + this._gbTable(['Gene', 'Alleles', ...(showExpr ? ['mRNA (log2 TPM+1)'] : []), 'Found in', ''], rows).replace('gb-table"', 'gb-table gb-table-left"')
             + this._hlaSources();
     }
 
@@ -47243,7 +47299,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     showColorByGroupPicker(anchorEl, afterApply, points) {
         document.getElementById('colorByGroupPanel')?.remove();
         const mode = document.getElementById('colorByCategory')?.value;
-        if (mode !== 'tissue' && mode !== 'subtype' && mode !== 'disease' && mode !== 'medium') return;
+        if (mode !== 'tissue' && mode !== 'subtype' && mode !== 'disease' && mode !== 'medium' && mode !== 'growth') return;
 
         // Only what is on the plot: offering a subtype that every active filter
         // has already excluded gives a choice that cannot change anything.
@@ -47287,7 +47343,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         panel.className = 'select-proxy-panel';
         panel.style.width = '270px';
         panel.innerHTML =
-            `<div style="font-size:11px; font-weight:600; color:#374151; padding:2px 4px 6px;">Color only these ${mode === 'subtype' ? 'subtypes' : mode === 'disease' ? 'diseases' : mode === 'medium' ? 'media' : 'tissues'}</div>` +
+            `<div style="font-size:11px; font-weight:600; color:#374151; padding:2px 4px 6px;">Color only these ${mode === 'subtype' ? 'subtypes' : mode === 'disease' ? 'diseases' : mode === 'medium' ? 'media' : mode === 'growth' ? 'growth patterns' : 'tissues'}</div>` +
             `<input type="text" class="select-proxy-filter" id="colorByGroupFilter" placeholder="Filter...">` +
             `<div class="select-proxy-list" id="colorByGroupList" style="max-height:250px;">` +
             tree.map(grp => {
@@ -47469,7 +47525,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             b.setAttribute('aria-pressed', String(on));
         });
         if (!btn) return;
-        const on = mode === 'tissue' || mode === 'subtype' || mode === 'disease' || mode === 'medium';
+        const on = mode === 'tissue' || mode === 'subtype' || mode === 'disease' || mode === 'medium' || mode === 'growth';
         const gRow = document.getElementById('colorByGeneRow');
         if (gRow) gRow.style.display = mode === 'gene' ? 'inline-flex' : 'none';
         if (mode !== 'gene') this._hideColorBySuggest();
@@ -49469,14 +49525,17 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 // HLA-A lists the alleles found beside it.
                 const hlaStates = [...this._clbCollectionStates].filter(([id, st]) => id.startsWith('hla_') && (st === 'include' || st === 'exclude'));
                 const left = hlaStates.length ? new Set([...cohort].filter(cl => hlaStates.every(([id, st]) => !!mem[id]?.has(cl) === (st === 'include')))) : cohort;
-                const count = (id) => { let n = 0; const set = mem[id]; if (set) for (const cl of set) if (left.has(cl)) n++; return n; };
+                // A first class II pick also keeps only the cell lines that express
+                // class II (_hlaClass2Guard), so its counts are given among those.
+                const c2Pending = this.expressionLoaded && mem.hla_class2_expr?.size && !hlaStates.some(([id]) => id === 'hla_class2_expr' || id.startsWith('hla_D'));
+                const count = (id) => { let n = 0; const set = mem[id], only = c2Pending && id.startsWith('hla_D') ? mem.hla_class2_expr : null; if (set) for (const cl of set) if (left.has(cl) && (!only || only.has(cl))) n++; return n; };
                 const mark = (id) => picks.includes(id) ? '\u2713 ' : '';
                 groups = `<optgroup label="All">${opt('hla:', `Any HLA type (n=${cohort.size})`, null)}</optgroup>`
                     + (this.expressionLoaded ? `<optgroup label="Class II expression">${opt('hla_class2_expr', `${mark('hla_class2_expr')}Class II expressed (n=${count('hla_class2_expr')})`, null)}</optgroup>` : '')
                     + H.genes.map(g => {
                         const pre = `hla_${g}*`;
                         const als = Object.keys(mem).filter(id => id.startsWith(pre)).map(id => [id, count(id)]).filter(([id, n]) => n > 0 || picks.includes(id)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-                        return als.length ? `<optgroup label="HLA-${g}">${als.map(([id, n]) => opt(id, `${mark(id)}${id.slice(4)} (n=${n})`, null)).join('')}</optgroup>` : '';
+                        return als.length ? `<optgroup label="HLA-${g}${this._hlaIsClass2(g) ? ', in cell lines that express class II' : ''}">${als.map(([id, n]) => opt(id, `${mark(id)}${id.slice(4)} (n=${n})`, null)).join('')}</optgroup>` : '';
                     }).join('');
             }
             hsel.innerHTML = (picks.length
@@ -49535,10 +49594,34 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 const same = [...states].filter(([id, st]) => id.startsWith(pre) && st === 'include').map(([id]) => id);
                 if (same.length >= 2) states.delete(same[0]);
             }
+            this._hlaClass2Guard(v);
             states.set(v, 'include');
         }
         this._renderCollectionPanel();
         this.renderCellLineList();
+    }
+
+    // A class II allele says little in a cell line that does not express
+    // class II, so the first class II pick also keeps only the cell lines that
+    // do. The filter is added once: removed by the user, it stays removed while
+    // other class II picks remain.
+    _hlaClass2Guard(id) {
+        if (!id.startsWith('hla_D')) return;
+        const states = this._clbCollectionStates;
+        if ([...states.keys()].some(k => k === 'hla_class2_expr' || k.startsWith('hla_D'))) return;
+        const add = () => {
+            if (!this._collectionMembership?.hla_class2_expr?.size || !states.has(id) || states.has('hla_class2_expr')) return false;
+            states.set('hla_class2_expr', 'include');
+            return true;
+        };
+        if (this.expressionLoaded) { states.set(id, 'include'); add(); return; }
+        this.loadExpressionData?.().then(() => {
+            if (!add()) return;
+            this._renderCollectionPanel();
+            this.renderCellLineList();
+            const hm = document.getElementById('hlaModal');
+            if (hm && getComputedStyle(hm).display !== 'none') this.openHlaPanel();
+        }).catch(() => {});
     }
 
     // A pick is added to the functional loss picks already made (here or in

@@ -4244,6 +4244,7 @@
                                     <button type="button" class="btn btn-sm btn-outline" data-color-by="subtype" title="Color by subtype (the 8 largest at first; Groups picks others)">Subtype</button>
                                     <button type="button" class="btn btn-sm btn-outline" data-color-by="disease" title="Color by disease (the 8 largest at first; Groups picks others)">Disease</button>
                                     <button type="button" class="btn btn-sm btn-outline" data-color-by="medium" title="Color by culture medium">Medium</button>
+                                    <button type="button" class="btn btn-sm btn-outline" data-color-by="growth" title="Color by growth in culture: adherent, suspension or mixed">Growth</button>
                                     <button type="button" class="btn btn-sm btn-outline" data-color-by="gene" title="Color each point by a gene's gene effect, mRNA expression or copy number in that cell line">Gene</button>
                                 </div>
                                 <select id="colorByCategory" class="form-control" style="display:none;">
@@ -4252,6 +4253,7 @@
                                     <option value="subtype" id="colorBySubtypeOption">By subtype</option>
                                     <option value="disease">By disease</option>
                                     <option value="medium">By culture medium</option>
+                                    <option value="growth">By growth in culture</option>
                                     <option value="gene">By a gene</option>
                                 </select>
                                 <!-- Color by a gene: a continuous scale, its own key beside the plot. -->
@@ -4599,6 +4601,9 @@
                         </span>
                         <label class="mobile-hide" style="display:inline-flex; align-items:center; gap:3px; font-size:10px; color:#374151; white-space:nowrap; cursor:pointer;" title="Group by culture medium instead of tissue. Pick a tissue first to compare media within one lineage.">
                             <input type="checkbox" id="geGroupByMedium" onchange="app.setGeGroupByMedium(this.checked)"> By medium
+                        </label>
+                        <label class="mobile-hide" style="display:inline-flex; align-items:center; gap:3px; font-size:10px; color:#374151; white-space:nowrap; cursor:pointer;" title="Group by growth in culture (adherent, suspension, mixed) instead of tissue. Pick a tissue first to compare within one lineage.">
+                            <input type="checkbox" id="geGroupByGrowth" onchange="app.setGeGroupByGrowth(this.checked)"> By growth
                         </label>
                         <input type="text" id="geCellLineSearch" class="form-control mobile-hide" placeholder="Highlight cell line..." style="width: 140px; font-size: 11px; padding: 3px 6px;" title="Search and highlight a cell line in the plot">
                         <span id="geOncoprintLabel" style="display:none; font-size:10px; gap:3px; align-items:center; flex-wrap:wrap;"></span>
@@ -6409,7 +6414,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v93_11"></script>
+    <script src="app.js?v=v93_12"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
