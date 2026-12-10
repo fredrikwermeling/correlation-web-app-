@@ -45266,10 +45266,11 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         };
         // Keep / leave out set the same filters as the HLA type menu, so the
         // combination built here is the one the browser lists.
+        const mem = this._collectionMembership || {};
         const pickBtn = (id, what, txt, tip) => { const on = states.get(id) === what; return `<button type="button" data-hla-pick="${this.esc(id)}" data-hla-what="${what}" title="${tip}" style="font-size:10px; padding:1px 7px; border-radius:10px; cursor:pointer; border:1px solid ${on ? (what === 'include' ? '#4c782e' : '#991b1b') : '#d1d5db'}; background:${on ? (what === 'include' ? '#dcfce7' : '#fef2f2') : '#fff'}; color:${on ? (what === 'include' ? '#4c782e' : '#991b1b') : '#6b7280'};">${txt}</button>`; };
         const table = [...rows.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([al, ids]) => [
             `<b style="white-space:nowrap;">${this.esc(g)}*${this.esc(al)}</b>`,
-            `<span style="white-space:nowrap;">${pickBtn(`hla_${g}*${al}`, 'include', 'Keep', 'Keep only cell lines that carry this allele')} ${pickBtn(`hla_${g}*${al}`, 'exclude', 'Leave out', 'Leave out cell lines that carry this allele')}</span>`,
+            `<span style="white-space:nowrap;">${pickBtn(`hla_${g}*${al}`, 'include', 'Keep', 'Keep only cell lines that carry this allele')} ${pickBtn(`hla_${g}*${al}=only`, 'include', 'Only', `Keep only cell lines where this is the only HLA-${g} allele found: homozygous, or the other copy lost (${(mem[`hla_${g}*${al}=only`]?.size || 0).toLocaleString()} cell lines)`)} ${pickBtn(`hla_${g}*${al}`, 'exclude', 'Leave out', 'Leave out cell lines that carry this allele')}</span>`,
             `<b>${ids.length}</b> <span class="gb-m">${nGene ? Math.round(100 * ids.length / nGene) : 0}%</span>`,
             ids.slice(0, 40).map(link).join(', ') + (ids.length > 40 ? ` <span class="gb-m">and ${ids.length - 40} more</span>` : '')]);
         const tab = (x) => `<button type="button" data-hla-gene="${x}" class="btn btn-sm ${x === g ? 'btn-primary' : 'btn-outline'}" style="font-size:11px; padding:3px 10px;">${x}</button>`;
@@ -45283,7 +45284,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             + `<li>A cell line with <b>one</b> allele of a gene is either homozygous or has lost one copy; the typing cannot tell these apart.</li>`
             + `<li><b>Class II</b> alleles matter only where class II is expressed, so the class II lists show only the cell lines that express it (HLA-DRA at 3 log2 TPM+1 or more). Clear the box to see the others as well, in gray.</li>`
             + `</ul>`
-            + this._gbDesc(`Use <b>Keep</b> and <b>Leave out</b> to build a combination across genes, for example A*02:01 kept and B*07:02 left out. It filters the Cell Line Browser directly. Click a cell line for its Wiki; hover it for its type.`)
+            + this._gbDesc(`Use <b>Keep</b>, <b>Only</b> and <b>Leave out</b> to build a combination across genes, for example A*02:01 kept and B*07:02 left out. Only keeps the cell lines where the allele is the single one found for its gene. It filters the Cell Line Browser directly. Click a cell line for its Wiki; hover it for its type.`)
             + this._hlaComboHtml()
             + `<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px;"><span class="gb-m" style="font-size:11px;">Class I</span>${c1.map(tab).join('')}<span class="gb-m" style="font-size:11px; margin-left:10px;">Class II</span>${c2.map(tab).join('')}</div>`
             + `<div style="min-height:22px;">`
@@ -45337,7 +45338,17 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // Set (or with no id, just apply) an HLA pick, then redraw the browser's
     // filters and this panel.
     _hlaSetPick(id, state) {
-        if (id) { if (state) { if (state === 'include') this._hlaClass2Guard(id); this._clbCollectionStates.set(id, state); } else this._clbCollectionStates.delete(id); }
+        if (id) {
+            const states = this._clbCollectionStates;
+            if (state) {
+                if (state === 'include') this._hlaClass2Guard(id);
+                // "Only" settles the whole gene, so its other picks go; any other
+                // pick in the gene replaces an "Only".
+                const pre = id.slice(0, id.indexOf('*') + 1);
+                if (id.includes('*')) for (const k of [...states.keys()]) if (k !== id && k.startsWith(pre) && (id.endsWith('=only') || k.endsWith('=only'))) states.delete(k);
+                states.set(id, state);
+            } else states.delete(id);
+        }
         this._renderCollectionPanel();
         this.renderCellLineList();
         this.openHlaPanel();
@@ -46554,7 +46565,11 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             for (const cl of clLines) {
                 const x = this._hlaOf(cl);
                 if (!x) continue;
-                for (const [g, v] of Object.entries(x.genes)) for (const al of v.alleles) (mem[`hla_${g}*${al}`] ||= new Set()).add(cl);
+                for (const [g, v] of Object.entries(x.genes)) {
+                    for (const al of v.alleles) (mem[`hla_${g}*${al}`] ||= new Set()).add(cl);
+                    // "=only": the single allele found for the gene.
+                    if (v.alleles.length === 1) (mem[`hla_${g}*${v.alleles[0]}=only`] ||= new Set()).add(cl);
+                }
             }
             mem.hla_class2_expr = new Set(clLines.filter(cl => { const v = this._hlaClass2Expr(cl); return v != null && v >= 3; }));
         }
@@ -48355,7 +48370,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     _getCollectionLabel(id) {
         // HLA picks are made in the HLA type menu and have no catalog entry.
         if (id === 'hla_class2_expr') return 'Class II expressed';
-        if (id.startsWith('hla_')) return 'HLA-' + id.slice(4);
+        if (id.startsWith('hla_')) return 'HLA-' + id.slice(4).replace('=only', ' only');
         const def = this._curatedCollectionsCatalog()[id];
         return def ? def.label : id;
     }
@@ -49534,12 +49549,12 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                     + (this.expressionLoaded ? `<optgroup label="Class II expression">${opt('hla_class2_expr', `${mark('hla_class2_expr')}Class II expressed (n=${count('hla_class2_expr')})`, null)}</optgroup>` : '')
                     + H.genes.map(g => {
                         const pre = `hla_${g}*`;
-                        const als = Object.keys(mem).filter(id => id.startsWith(pre)).map(id => [id, count(id)]).filter(([id, n]) => n > 0 || picks.includes(id)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-                        return als.length ? `<optgroup label="HLA-${g}${this._hlaIsClass2(g) ? ', in cell lines that express class II' : ''}">${als.map(([id, n]) => opt(id, `${mark(id)}${id.slice(4)} (n=${n})`, null)).join('')}</optgroup>` : '';
+                        const als = Object.keys(mem).filter(id => id.startsWith(pre) && (!id.endsWith('=only') || picks.includes(id))).map(id => [id, count(id)]).filter(([id, n]) => n > 0 || picks.includes(id)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+                        return als.length ? `<optgroup label="HLA-${g}${this._hlaIsClass2(g) ? ', in cell lines that express class II' : ''}">${als.map(([id, n]) => opt(id, `${mark(id)}${id.slice(4).replace('=only', ' only')} (n=${n})`, null)).join('')}</optgroup>` : '';
                     }).join('');
             }
             hsel.innerHTML = (picks.length
-                ? `<option value="__cur" hidden selected>${this.esc(picks.map(id => id === 'hla_class2_expr' ? 'Class II expressed' : id.slice(4)).join(' + '))}</option>`
+                ? `<option value="__cur" hidden selected>${this.esc(picks.map(id => id === 'hla_class2_expr' ? 'Class II expressed' : id.slice(4).replace('=only', ' only')).join(' + '))}</option>`
                 : '<option value="" hidden selected>HLA type...</option>') + groups;
             hsel.value = picks.length ? '__cur' : '';
         }
