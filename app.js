@@ -45196,6 +45196,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             + (H.partial ? `<div class="gb-verdict"><b>The typing is still in progress.</b> This is what has finished so far; more cell lines are added as the run continues.</div>` : '')
             + `<ul class="gb-desc" style="margin:0 0 8px; padding-left:18px;">`
             + `<li>The alleles listed are the ones found in DNA when the cell line has DNA reads, otherwise the ones found in RNA.</li>`
+            + `<li>Compared with published typings of 578 of these cell lines, about 8 in 10 class I gene calls were identical and about 1 in 10 conflicted, mostly in the second field (the 01 of A*02:01). Class II calls are less certain.</li>`
             + `<li>A cell line with <b>one</b> allele of a gene is either homozygous or has lost one copy; the typing cannot tell these apart.</li>`
             + `<li><b>Class II</b> alleles matter only where class II is expressed. Cell lines that do not express it (HLA-DRA below 3 log2 TPM+1) are shown in gray.</li>`
             + `</ul>`
@@ -49415,7 +49416,18 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             let groups = '<option disabled>The HLA typing of the cell lines is in progress</option>';
             if (H) {
                 const cohort = this._clbCohortExcluding('hla');
-                const count = (id) => { let n = 0; const set = mem[id]; if (set) for (const cl of set) if (cohort.has(cl)) n++; return n; };
+                // A pick replaces the one of its own gene, so each gene is counted
+                // in the cell lines left by the HLA picks of the OTHER genes.
+                const hlaStates = [...this._clbCollectionStates].filter(([id, s]) => id.startsWith('hla_') && (s === 'include' || s === 'exclude'));
+                const narrowed = new Map();
+                const cohortFor = (own) => {
+                    if (narrowed.has(own)) return narrowed.get(own);
+                    const others = hlaStates.filter(([id]) => !id.startsWith(own));
+                    const set = others.length ? new Set([...cohort].filter(cl => others.every(([id, s]) => !!mem[id]?.has(cl) === (s === 'include')))) : cohort;
+                    narrowed.set(own, set);
+                    return set;
+                };
+                const count = (id) => { let n = 0; const set = mem[id], co = cohortFor(id === 'hla_class2_expr' ? id : id.slice(0, id.indexOf('*') + 1)); if (set) for (const cl of set) if (co.has(cl)) n++; return n; };
                 const mark = (id) => picks.includes(id) ? '\u2713 ' : '';
                 groups = `<optgroup label="All">${opt('hla:', `Any HLA type (n=${cohort.size})`, null)}</optgroup>`
                     + (this.expressionLoaded ? `<optgroup label="Class II expression">${opt('hla_class2_expr', `${mark('hla_class2_expr')}Class II expressed (n=${count('hla_class2_expr')})`, null)}</optgroup>` : '')
