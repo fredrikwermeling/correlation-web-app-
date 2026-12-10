@@ -12349,12 +12349,28 @@ class CorrelationExplorer {
         if (gene === '⚡ Growth Rate' || gene?.startsWith('📊')) return; // pseudo-gene, not a real gene
         this._updateGEActiveFilters();
 
-        const mr = this.mutationResults;
-        if (mr.isDamaging) this._cnAxisMode = mr.cnMode || null;
-        const hotspotGene = mr.hotspotGene;
-        const isTranslocation = mr.isTranslocation;
-        const isDamaging = mr.isDamaging;
-        if (isDamaging) this._cnAxisMode = mr.cnMode || null;
+        const mrRun = this.mutationResults;
+        if (mrRun.isDamaging) this._cnAxisMode = mrRun.cnMode || null;
+        const hotspotGene = mrRun.hotspotGene;
+        const isTranslocation = mrRun.isTranslocation;
+        const isDamaging = mrRun.isDamaging;
+        // The run's tissue, subtype and disease are written into the filter row
+        // when the popout opens. After that the row is the truth: a level the
+        // user emptied stays empty instead of being filled in again.
+        const geModalEl = document.getElementById('geneEffectModal');
+        const openKey = `${gene}::${hotspotGene}::${isTranslocation ? 'f' : isDamaging ? 'd' : 'h'}`;
+        const freshOpen = !geModalEl || getComputedStyle(geModalEl).display === 'none' || this._geMutOpenKey !== openKey || this._geMutOpenRun !== mrRun;
+        this._geMutOpenKey = openKey;
+        this._geMutOpenRun = mrRun;
+        const rowVal = (id) => document.getElementById(id)?.value || '';
+        const dropTissue = !freshOpen && !!mrRun.lineageFilter && !rowVal('geTissueFilter');
+        const dropSubtype = dropTissue || (!freshOpen && !!mrRun.subLineageFilter && !rowVal('geSubtypeFilter'));
+        const dropDisease = dropSubtype || (!freshOpen && !!(mrRun.oncotreeFilter || mrRun.oncotreeFilterMulti?.length) && !rowVal('geOncotreeFilter'));
+        const mr = (dropTissue || dropSubtype || dropDisease) ? Object.assign(Object.create(mrRun), {
+            ...(dropTissue ? { lineageFilter: '' } : {}),
+            ...(dropSubtype ? { subLineageFilter: '' } : {}),
+            ...(dropDisease ? { oncotreeFilter: '', oncotreeFilterMulti: null } : {}),
+        }) : mrRun;
         const L = this._mutAxisLabels(mr);
         const mutationData = isTranslocation
             ? this._fusionAxisData.geneData[hotspotGene]
@@ -12445,7 +12461,7 @@ class CorrelationExplorer {
             if (!inspectTissueFilter && !inspectSubtype && mr.subLineageFilter && this.cellLineMetadata?.primaryDisease?.[cellLine] !== mr.subLineageFilter) {
                 return;
             }
-            if (!inspectTissueFilter && !inspectSubtype && (!this._mrOncotreePasses(cellLine) || !this._mrTissueGroupsPasses(cellLine))) return;
+            if (!inspectTissueFilter && !inspectSubtype && ((!dropDisease && !this._mrOncotreePasses(cellLine)) || (!dropTissue && !this._mrTissueGroupsPasses(cellLine)))) return;
 
             // Check inspect-level subtype filter
             if (inspectSubtype && this.cellLineMetadata?.primaryDisease) {
@@ -40695,6 +40711,12 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         if (originParts.length) s1 += ` <span style="color:#6b7280;">(${originParts.join(', ')})</span>`;
         s1 += '.';
         {
+            const gp = get('growthPattern');
+            if (gp === 'Adherent') s1 += ' Grows adherent.';
+            else if (gp === 'Suspension') s1 += ' Grows in suspension.';
+            else if (gp === 'Mixed') s1 += ' Grows partly adherent, partly in suspension.';
+        }
+        {
             // Only the states that change what the line is: a lost Y or a
             // lost / silenced inactive X. The ordinary states say nothing.
             const st = this._getSexChromosomes(cellLineId)?.status;
@@ -44045,6 +44067,16 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 category: 'Breast, receptor subtype (measured)',
                 description: '<b>Selects:</b> breast lines the Lehmann panels classified as triple-negative whose own expression or copy number reads HR+ or HER2+ instead. <b>Use for:</b> spotting lines whose receptor status is unsettled, worth checking against the receptor histograms in the Wiki before relying on either call. Elsewhere in the app the published call is the one shown, with the measured reading given alongside it. Neither is the clinical test, which is done on protein.'
             },
+            growth_adherent: {
+                label: 'Adherent in culture',
+                category: 'Growth in culture',
+                description: '<b>Inclusion:</b> cell lines recorded as growing attached to the culture surface (DepMap Model table, GrowthPattern = Adherent). <b>Why:</b> adherent and suspension lines call for different handling, transfection and imaging, and blood-derived lines are nearly all in suspension, so the growth pattern is also a quick check on what a comparison between groups really contrasts. Lines recorded as mixed or unknown are in neither filter.',
+            },
+            growth_suspension: {
+                label: 'Suspension in culture',
+                category: 'Growth in culture',
+                description: '<b>Inclusion:</b> cell lines recorded as growing free in the medium (DepMap Model table, GrowthPattern = Suspension). <b>Why:</b> suspension lines suit flow cytometry and electroporation and are mostly of blood origin. Lines recorded as mixed or unknown are in neither filter.',
+            },
             y_functional_loss: {
                 label: 'Functional loss of Y (male lines)',
                 category: 'Sex chromosomes',
@@ -44664,6 +44696,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             'retro_high', 'retro_l1_high', 'retro_hervk_high', 'retro_sva_high',
             // Sex chromosomes
             'y_functional_loss', 'xist_loss', 'xi_lost', 'xist_silenced',
+            'growth_adherent', 'growth_suspension',
             // Key focal copy-number events
             // cdkn2a_del / rb1_del / pten_del removed: the curated deletion panel
             // deliberately excludes CDKN2A, RB1 and PTEN (functional loss already
@@ -45744,6 +45777,13 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         // standard deviation above or below the panel, per gene on average.
         // Sex-chromosome states, precomputed in cellLineMetadata.sexChromosomes
         // (expression calls: functional loss of Y, XIST off with one or two X).
+        mem.growth_adherent = new Set();
+        mem.growth_suspension = new Set();
+        for (const cl of clLines) {
+            const gp = this.cellLineMetadata?.growthPattern?.[cl];
+            if (gp === 'Adherent') mem.growth_adherent.add(cl);
+            else if (gp === 'Suspension') mem.growth_suspension.add(cl);
+        }
         mem.y_functional_loss = new Set();
         mem.xist_loss = new Set();
         mem.xi_lost = new Set();
@@ -46574,6 +46614,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             tnbc_bl1: 'Lehmann publication', tnbc_bl2: 'Lehmann publication',
             tnbc_m:   'Lehmann publication', tnbc_lar: 'Lehmann publication',
             // Sex chromosomes
+            growth_adherent: 'DepMap Model table',
+            growth_suspension: 'DepMap Model table',
             y_functional_loss: 'expression (Y-linked genes)',
             xist_loss: 'expression (XIST)',
             xi_lost: 'expression + copy number',
@@ -49413,8 +49455,8 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 : '<option value="" hidden selected>Literature use / cell bank...</option>') + groups;
             asel.value = picks.length ? '__cur' : '';
         }
-        // HLA type: alleles grouped by gene, counted in the cell lines the
-        // other filters leave. One allele per gene, plus class II expression.
+        // HLA type: alleles grouped by gene, up to two per gene, plus class II
+        // expression.
         const hsel = document.getElementById('clbHlaFilter');
         if (hsel) {
             const H = this.hlaTypes;
@@ -49422,18 +49464,12 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             let groups = '<option disabled>The HLA typing of the cell lines is in progress</option>';
             if (H) {
                 const cohort = this._clbCohortExcluding('hla');
-                // A pick replaces the one of its own gene, so each gene is counted
-                // in the cell lines left by the HLA picks of the OTHER genes.
-                const hlaStates = [...this._clbCollectionStates].filter(([id, s]) => id.startsWith('hla_') && (s === 'include' || s === 'exclude'));
-                const narrowed = new Map();
-                const cohortFor = (own) => {
-                    if (narrowed.has(own)) return narrowed.get(own);
-                    const others = hlaStates.filter(([id]) => !id.startsWith(own));
-                    const set = others.length ? new Set([...cohort].filter(cl => others.every(([id, s]) => !!mem[id]?.has(cl) === (s === 'include')))) : cohort;
-                    narrowed.set(own, set);
-                    return set;
-                };
-                const count = (id) => { let n = 0; const set = mem[id], co = cohortFor(id === 'hla_class2_expr' ? id : id.slice(0, id.indexOf('*') + 1)); if (set) for (const cl of set) if (co.has(cl)) n++; return n; };
+                // Counted in the cell lines the HLA picks already made leave, so the
+                // menu offers what those cell lines carry: after one HLA-A pick,
+                // HLA-A lists the alleles found beside it.
+                const hlaStates = [...this._clbCollectionStates].filter(([id, st]) => id.startsWith('hla_') && (st === 'include' || st === 'exclude'));
+                const left = hlaStates.length ? new Set([...cohort].filter(cl => hlaStates.every(([id, st]) => !!mem[id]?.has(cl) === (st === 'include')))) : cohort;
+                const count = (id) => { let n = 0; const set = mem[id]; if (set) for (const cl of set) if (left.has(cl)) n++; return n; };
                 const mark = (id) => picks.includes(id) ? '\u2713 ' : '';
                 groups = `<optgroup label="All">${opt('hla:', `Any HLA type (n=${cohort.size})`, null)}</optgroup>`
                     + (this.expressionLoaded ? `<optgroup label="Class II expression">${opt('hla_class2_expr', `${mark('hla_class2_expr')}Class II expressed (n=${count('hla_class2_expr')})`, null)}</optgroup>` : '')
@@ -49484,15 +49520,23 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
         this.renderCellLineList();
     }
 
-    // A pick replaces the allele already chosen for the same gene; picks of
-    // other genes and the class II choice stay.
+    // A cell line carries up to two alleles of a gene, so a gene takes two
+    // picks, both required. Picking a chosen allele again removes it; a third
+    // pick replaces the earliest of the two.
     _onClbHlaMenu() {
         const v = document.getElementById('clbHlaFilter')?.value || '';
         if (!v || v === '__cur') return;
         const states = this._clbCollectionStates;
-        const drop = v === 'hla:' ? 'hla_' : v === 'hla_class2_expr' ? v : v.slice(0, v.indexOf('*') + 1);
-        for (const id of [...states.keys()]) if (id.startsWith(drop)) states.delete(id);
-        if (v !== 'hla:') states.set(v, 'include');
+        if (v === 'hla:') { for (const id of [...states.keys()]) if (id.startsWith('hla_')) states.delete(id); }
+        else if (states.get(v) === 'include') states.delete(v);
+        else {
+            if (v !== 'hla_class2_expr') {
+                const pre = v.slice(0, v.indexOf('*') + 1);
+                const same = [...states].filter(([id, st]) => id.startsWith(pre) && st === 'include').map(([id]) => id);
+                if (same.length >= 2) states.delete(same[0]);
+            }
+            states.set(v, 'include');
+        }
         this._renderCollectionPanel();
         this.renderCellLineList();
     }
@@ -50064,6 +50108,20 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 const d = (rank(la) - rank(lb)) * dir;
                 return d || this.getCellLineName(a).localeCompare(this.getCellLineName(b));
             };
+        } else if (mode === 'growth') {
+            // Growth pattern in culture, as groups; the arrow reverses the
+            // order and lines with no record always go last.
+            const ORDER = ['Adherent', 'Suspension', 'Mixed'];
+            countMap = new Map();
+            for (const cl of filtered) countMap.set(cl, this.cellLineMetadata?.growthPattern?.[cl] || 'Unknown');
+            const rank = (lbl) => { const i = ORDER.indexOf(lbl); return i < 0 ? ORDER.length : i; };
+            secondaryCmp = (a, b) => {
+                const la = countMap.get(a), lb = countMap.get(b);
+                const ua = rank(la) === ORDER.length, ub = rank(lb) === ORDER.length;
+                if (ua !== ub) return ua ? 1 : -1;
+                const d = (rank(la) - rank(lb)) * dir;
+                return d || this.getCellLineName(a).localeCompare(this.getCellLineName(b));
+            };
         } else if (mode === 'ychr' || mode === 'xist') {
             // Y-linked expression or XIST, from the precomputed sex-chromosome
             // record. Unmeasured lines have no value and go to the end.
@@ -50178,6 +50236,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                       : mode === 'ychr' ? `Y-linked expression: the mean log-TPM of six Y-linked genes (RPS4Y1, DDX3Y, EIF1AY, KDM5D, UTY, USP9Y). Below 1 in an annotated male line is called <b>functional loss of Y</b>; an expression call, not a DNA one. Female lines sit near 0 by nature. Lines with no expression data are unscored and sit at the end.`
                       : mode === 'medium' ? 'Culture medium of the screen (model default where not recorded). Hover a value for the full formulation'
                       : mode === 'origin' ? 'Whether the cell line came from the primary tumor or a metastasis (DepMap Model table)'
+                      : mode === 'growth' ? 'Whether the cell line grows attached to the culture surface (adherent), free in the medium (suspension) or both (DepMap Model table)'
                       : mode === 'pubs' ? 'Literature use: papers in Europe PMC' + this._clUsageWhenTail() + ', that write the cell line name followed by &ldquo;cells&rdquo;, counting its common spellings (MCF-7, MCF7). A guide to how widely a line is used, not an exact count. Names too short to search, or shared with another line or a common word, are not counted and sit at the end'
                       : mode === 'xist' ? `XIST expression (log-TPM), the RNA that keeps the inactive X silent. Below 1 in an annotated female line means XIST is silenced, with the inactive X either lost (one X copy) or eroded / duplicated (two copies), see the card. Male lines sit near 0 by nature. Lines with no expression data are unscored and sit at the end.`
                       : mode === 'retro' ? `Retroelement signal, ${retroMeasureLabels[retroMeasure]}: ${retroMeasure === 'a' ? 'how many of the 750 measured full-length elements are switched on (above 0.5 CPM) in each line'
@@ -50225,6 +50284,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                     : mode === 'xist' ? 'XIST expression (log-TPM)'
                     : mode === 'medium' ? 'Culture medium'
                     : mode === 'origin' ? 'Primary or metastasis'
+                    : mode === 'growth' ? 'Growth in culture'
                     : mode === 'pubs' ? `Papers (Europe PMC${this._clUsageWhenTail()})`
                     : mode === 'retro' ? (retroMeasure === 'a' ? 'Active elements (count)' : `Retroelement signal, ${retroMeasureLabels[retroMeasure]} (CPM)`)
                     : String(mode))
@@ -50305,7 +50365,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                         else if (raw < 5.0)  { tier = 'amp';        fg = '#1e3a8a'; bg = '#bfdbfe'; }
                         else                 { tier = 'strong amp'; fg = '#1e3a8a'; bg = '#93c5fd'; }
                         sortValStr = `<span style="font-size:10px; color:${fg}; background:${bg}; padding:1px 6px; border-radius:8px; margin-left:auto; flex-shrink:0; font-variant-numeric:tabular-nums;" title="CN ${v} (DepMap relative, 1.0 = diploid)">${tier} <span style="opacity:0.55; font-size:9px;">${v}</span></span>`;
-                    } else if (mode === 'origin') {
+                    } else if (mode === 'origin' || mode === 'growth') {
                         sortValStr = `<span style="font-size:10px; color:${raw === 'Unknown' ? '#9ca3af' : '#374151'}; margin-left:auto; flex-shrink:0;">${this.esc(raw)}</span>`;
                     } else if (mode === 'medium') {
                         const full = this.cellLineMetadata?.culture?.[cl]?.medium || this.cellLineMetadata?.culture?.[cl]?.why || '';
