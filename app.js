@@ -55114,8 +55114,9 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 if (!mu) while (e < b && !mutAt(e) && s.cls[e] === c && hmAt(e) === hm && gmAt(e) === g && lkAt(e) === lk && e % 10 !== 0 && e !== caret && !bnd.has(e) && !cutAt(e)) e++;
                 let txt = seq.slice(k, e);
                 if (!s.prot) txt = (c & 3) >= 2 ? txt.toUpperCase() : txt.toLowerCase();
-                const cl = names[c & 3] + (c & 4 ? ' sq-hot' : '') + (c & 32 ? ' sq-start' : '') + (c & 64 ? ' sq-stop' : '') + (c & 8 ? ' sq-ins' : '') + (c & 16 ? ' sq-del' : '') + (hm === 2 ? ' sq-cur' : hm ? ' sq-hit' : '') + (k % 10 === 0 && k !== a ? ' sq-g' : '') + (bnd.has(k) ? ' sq-jn' : '')
-                    + ((g & 1) ? ' sq-spc' : '') + ((g & 2) && pamOn ? ' sq-pam' : '') + (mu ? ' sq-mut' : '') + (lk ? ' sq-link' : '');
+                const cl = names[c & 3] + (c & 4 ? ' sq-hot' : '') + (c & 32 ? ' sq-start' : '') + (c & 64 ? ' sq-stop' : '') + (c & 8 ? ' sq-ins' : '') + (c & 16 ? ' sq-del' : '') + (g & 1 ? '' : hm === 2 ? ' sq-cur' : hm ? ' sq-hit' : '') + (k % 10 === 0 && k !== a ? ' sq-g' : '') + (bnd.has(k) ? ' sq-jn' : '')
+                    + ((g & 1) ? ' sq-spc' + (k === a || !(gmAt(k - 1) & 1) ? ' sq-spc-l' : '') + (e === b || !(gmAt(e) & 1) ? ' sq-spc-r' : '') : '')
+                    + ((g & 2) && pamOn ? ' sq-pam' : '') + (mu ? ' sq-mut' : '') + (lk ? ' sq-link' : '');
                 const cut = cutAt(k) ? '<span class="sq-cutm" title="Expected cut site"></span>' : '';
                 line += (k === caret ? '<span class="sq-caret"></span>' : '') + cut + `<span class="${cl}" data-a="${k}">${txt}</span>`;
                 k = e;
@@ -55406,7 +55407,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 const k = Math.floor(s.cdsOrder[d] / 3), R = Math.max(1, Math.floor(this._sqL / 3));
                 s.linkP = new Set([k]); s.linkD = new Set([0, 1, 2].map(j => s.cdsDisp[3 * k + j]).filter(x => x !== undefined));
                 this._sqRenderProt(); this._sqRender();
-                document.getElementById('sqProt').scrollTop = Math.max(0, Math.floor(k / R) * 22 - 44);
+                document.getElementById('sqProt').scrollTop = Math.max(0, Math.floor(k / R) * 26 - 44);
                 return;
             }
             if (s.prot) { this._sqPending = d; this._sqGoView('cds'); return; }
@@ -55525,14 +55526,20 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
     }
 
     // A selection in the DNA shows the residues it encodes in the protein.
+    // Highlights are toggled in place: re-rendering the panels would drop the
+    // selection being dragged, which is why a drag in either panel kept
+    // snapping back to its first base.
     _sqSyncFromSel() {
         const s = this._sq;
         if (!s || !this._sqTwinOn()) return;
+        const protBox = document.getElementById('sqProtLines');
+        const anchor = window.getSelection()?.anchorNode;
+        if (anchor && protBox.contains(anchor)) return;
         const r = this._sqSelRange(), ks = new Set();
         if (r) for (let d = r[0]; d < r[1]; d++) { const o = s.cdsOrder[d]; if (o >= 0) ks.add(Math.floor(o / 3)); }
         s.linkP = ks; s.linkD = null;
-        this._sqRenderProt();
-        this._sqRender();
+        document.querySelectorAll('#sqLines .sq-link').forEach(el => el.classList.remove('sq-link'));
+        protBox.querySelectorAll('.sq-aa').forEach(el => el.classList.toggle('sq-link', ks.has(+el.dataset.k)));
     }
 
     _sqMarkFor(key) {
