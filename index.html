@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="data-version" content="79e8a97653">
+    <meta name="data-version" content="8763cae572">
     <title>Correlate</title>
     <link rel="icon" type="image/x-icon" href="favicon.ico">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
@@ -165,7 +165,7 @@
            right so the text centers over the app; the tagline and the link
            row then center normally, and the distance from the page's left
            edge to "How it works" equals the distance from the right edge to
-           "YouTube". The version badge hangs off the row's right end without
+           "Videos". The version badge hangs off the row's right end without
            taking part in the centring. */
         .logo-header img { transform: translateX(calc(min(550px, 100vw - 40px) * 0.0955)); }
         /* The transformed image paints above later in-flow text, and the
@@ -3281,7 +3281,7 @@
             <a href="https://greenlisted.cmm.se" target="_blank" rel="noopener noreferrer">Green Listed</a>
             <span class="nav-side nav-side-r">
                 <a href="https://wermelinglab.com" target="_blank" rel="noopener noreferrer">Wermeling Lab</a>
-                <a href="https://www.youtube.com/@fredrikwermeling1330" target="_blank" rel="noopener noreferrer">YouTube</a>
+                <a href="https://www.youtube.com/playlist?list=PLMi32HfIxGaM" target="_blank" rel="noopener noreferrer" title="Short videos that show how to use the app (YouTube)">Videos</a>
             </span>
             <!-- Positioned off the row's right end (see #versionBadge CSS), so
                  it sits next to YouTube without moving the centered links. -->
@@ -5709,6 +5709,7 @@
           <div style="margin-left:auto; display:flex; align-items:center; gap:6px;">
             <button id="clbVirusBtn" class="btn btn-outline btn-sm mobile-hide" title="Overview of the viral RNA scan: which cell lines carry viral RNA in their RNA-seq data, beside the Cellosaurus virus records">Viral RNA</button>
             <button onclick="app.copyPopoutLink()" class="btn btn-outline btn-sm mobile-hide" title="Copy a web address that opens the Cell Line Browser directly">Copy link</button>
+            <a href="https://www.youtube.com/playlist?list=PLMi32HfIxGaM" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm mobile-hide" style="text-decoration:none;" title="Short videos that show how to use the app (YouTube)">Videos</a>
             <button id="clbInfoBtn" class="btn btn-outline btn-sm clb-icon-btn" title="How the Cell Line Browser works: the filters, sorts, quick filters, symbols, warnings and where each piece of data comes from">?</button>
             <button id="clbExportMenuBtn" class="btn btn-outline btn-sm mobile-hide" title="Save the browser as an image, a spreadsheet, a methods text or a file for an AI assistant">Export &#9662;</button>
             <button id="clbExportImageBtn" class="btn btn-outline btn-sm mobile-hide" style="display:none;" title="Capture the Cell Line Browser as an image (PNG / TIFF / PDF / PowerPoint)">Export image...</button>
@@ -6407,7 +6408,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v93_7"></script>
+    <script src="app.js?v=v93_8"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
