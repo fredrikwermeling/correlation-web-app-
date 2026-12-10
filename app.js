@@ -55028,6 +55028,8 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                     <button id="sqCopyRange" class="btn btn-outline btn-sm" title="Copy the bases from..to (or the current search match)">Copy region</button>
                     <button id="sqCopyAll" class="btn btn-outline btn-sm" title="Copy the whole sequence">Copy all</button>
                     <button id="sqFasta" class="btn btn-outline btn-sm" title="Download as FASTA">FASTA</button>
+                    <button id="sqExpImg" class="btn btn-outline btn-sm mobile-hide" title="Save the sequence as shown, with its colors and marks: PNG / TIFF / PDF / PowerPoint">Export image...</button>
+                    <button id="sqCopyImg" class="btn btn-outline btn-sm mobile-hide" title="Copy the sequence as shown as an image, to paste into a slide or an email">Copy image</button>
                     <button id="sqEdit" class="btn btn-outline btn-sm" title="Insert and delete bases in place; the changes stay marked in the sequence">Edit</button><span class="sq-sep"></span><button id="sqMark" class="btn btn-outline btn-sm" title="Put a * above the selected bases (select again to remove it)">Mark *</button><button id="sqUnmark" class="btn btn-outline btn-sm" title="Remove every * mark in this view">Clear marks</button><span id="sqMarkN" class="sq-m"></span>
                 </div>
                 <div id="sqEditBar" class="sq-bar sq-editbar" style="display:none;">
@@ -55098,8 +55100,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             + (view === 'genomic' || view === 'genomic-gene' ? sw('sq-cds', 'EXON coding') + sw('sq-utr', 'EXON untranslated') + sw('sq-intron', 'intron') : view === 'mrna' ? sw('sq-cds', 'coding') + sw('sq-utr', 'UTR') : '')
             + (hasStart ? sw('sq-cds sq-start', 'start codon') : '') + (hasStop ? sw('sq-cds sq-stop', 'stop codon') : '')
             + (m.hot.length ? sw('sq-cds sq-hot', 'hotspot mutation') : '')
-            + sw('sq-ins', 'inserted') + sw('sq-del', 'deleted')
-            + '<span id="sqLegX"></span>'
+            + '<span id="sqLegX" style="display:contents;"></span>'
             + `<span class="sq-m">Hover for the exon or intron. <span class="sq-xkey"></span> marks where one exon meets the next.</span>`
             + `<span id="sqSelInfo" class="sq-m" style="margin-left:auto; white-space:nowrap;"></span>`;
         this._sqSelInfo();
@@ -55450,8 +55451,48 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         const q = document.getElementById('sqFind').value;
         if (q.trim()) this._sqFind(q, true); else this._sqDrawOverview();
         this._sqEditUi();
+        this._sqLegX();
         this._sqRender();
         this._sqRenderProt();
+    }
+
+    // The picture is the sequence as shown: title, key, overview, the lines in
+    // view and the protein, without the toolbar. A short sequence loses its
+    // empty space; with full, every line is drawn (up to MAX_PX of them, as
+    // only the lines in view exist in the page).
+    async _sqShot(full, run) {
+        const s = this._sq, card = document.querySelector('#gbSeqModal .sq-card');
+        if (!s || !card) return;
+        const sc = document.getElementById('sqScroll'), prot = document.getElementById('sqProt');
+        const MAX_PX = 6000, all = Math.ceil(s.m.seq.length / this._sqL) * this._sqLineH + 8;
+        const top = sc.scrollTop, was = [sc.style.height, prot?.style.height];
+        card.classList.add('sq-shot');
+        sc.style.height = Math.min(all, full ? MAX_PX : sc.clientHeight) + 'px';
+        if (prot && this._sqTwinOn() && (full || prot.scrollHeight <= 420)) prot.style.height = Math.min(prot.scrollHeight, full ? MAX_PX : 420) + 'px';
+        sc.scrollTop = top;
+        this._sqRender();
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        try { await run(card); }
+        finally {
+            card.classList.remove('sq-shot');
+            sc.style.height = was[0]; if (prot) prot.style.height = was[1];
+            sc.scrollTop = top;
+            this._sqRender();
+        }
+    }
+
+    async _sqExportImage() {
+        const s = this._sq, card = document.querySelector('#gbSeqModal .sq-card');
+        if (!s || !card) return;
+        const visScope = document.querySelector('input[name="exportOptScope"][value="visible"]');
+        if (visScope) visScope.checked = true;
+        const dlg = await this._showExportDialog({
+            format: 'png', plotW: card.offsetWidth || 1100, plotH: card.offsetHeight || 600,
+            canScreenshot: true, screenshotLabel: 'The sequence as shown', screenshotOnly: true, restorable: false
+        });
+        if (!dlg) return;
+        const full = dlg.scope === 'full';
+        await this._sqShot(full, (c) => this.screenshotPopoutWith(c, `${s.st.gene || this._gbGene}_sequence_${s.view}`, Object.assign({}, dlg, { scope: 'visible' })));
     }
 
     // Marks move no bases, so the clicked codon stays picked out and a second
@@ -55576,6 +55617,8 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         document.getElementById('sqFind').addEventListener('input', (e) => { this._sqSearchUi(); clearTimeout(ft); ft = setTimeout(() => this._sqFind(e.target.value), 200); });
         document.getElementById('sqFind').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this._sqStep(e.shiftKey ? -1 : 1); } });
         document.getElementById('sqBoth').addEventListener('change', () => this._sqFind(document.getElementById('sqFind').value));
+        document.getElementById('sqExpImg').addEventListener('click', () => this._sqExportImage());
+        document.getElementById('sqCopyImg').addEventListener('click', () => this._sqShot(false, (card) => this.copyPlotToClipboard(card, 'Sequence')));
         document.getElementById('sqPrev').addEventListener('click', () => this._sqStep(-1));
         document.getElementById('sqNext').addEventListener('click', () => this._sqStep(1));
         document.getElementById('sqGo').addEventListener('keydown', (e) => { if (e.key === 'Enter') this._sqGoTo(parseInt(e.target.value, 10) || 1); });
@@ -55803,7 +55846,8 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         const s = this._sq, el = document.getElementById('sqLegX');
         if (!el || !s) return;
         const sw = (c, t) => `<span class="sq-chip ${c}">${t}</span>`;
-        let h = '';
+        // Only what the sequence shows right now is explained.
+        let h = (s.nIns ? sw('sq-ins', 'inserted') : '') + (s.nDel ? sw('sq-del', 'deleted') : '');
         if (s.gm && s.guides) h += sw('sq-spc', 'sgRNA spacer') + (document.getElementById('sqPam')?.checked ? sw('sq-pam', 'PAM') + sw('', '<span class="sq-cutm"></span> cut site') : '');
         if (s.mutRef?.size) h += sw('sq-mutk', '* marked');
         el.innerHTML = h;
