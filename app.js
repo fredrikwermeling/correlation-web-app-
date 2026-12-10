@@ -54833,7 +54833,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 <div class="sq-bar">
                     <select id="sqView"><option value="genomic">Genomic (exons + introns)</option><option value="genomic-gene">Genomic, whole gene region</option><option value="mrna">mRNA</option><option value="cds">Coding sequence</option><option value="protein">Protein</option></select>
                     <input id="sqFind" type="text" placeholder="Search sequence" autocomplete="off" spellcheck="false">
-                    <label class="sq-m" id="sqBothLbl" title="Also find the reverse complement"><input type="checkbox" id="sqBoth" checked> both strands</label>
+                    <label class="sq-m" id="sqBothLbl" title="Also find the reverse complement"><input type="checkbox" id="sqBoth" checked> both strands</label><label class="sq-m" id="sqGuideLbl" title="Find a 20-base sgRNA spacer on either strand, with its PAM (NGG) and expected cut site"><input type="checkbox" id="sqGuide"> sgRNA</label><label class="sq-m" id="sqPamLbl" title="Show the PAM and the expected cut site for sgRNA matches"><input type="checkbox" id="sqPam" checked> PAM and cut site</label>
                     <button id="sqPrev" class="btn btn-outline btn-sm" title="Previous match">&#9650;</button><button id="sqNext" class="btn btn-outline btn-sm" title="Next match">&#9660;</button>
                     <span id="sqHits" class="sq-m"></span>
                     <span class="sq-sep"></span>
@@ -54843,7 +54843,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                     <button id="sqCopyRange" class="btn btn-outline btn-sm" title="Copy the bases from..to (or the current search match)">Copy region</button>
                     <button id="sqCopyAll" class="btn btn-outline btn-sm" title="Copy the whole sequence">Copy all</button>
                     <button id="sqFasta" class="btn btn-outline btn-sm" title="Download as FASTA">FASTA</button>
-                    <button id="sqEdit" class="btn btn-outline btn-sm" title="Insert and delete bases in place; the changes stay marked in the sequence">Edit</button>
+                    <button id="sqEdit" class="btn btn-outline btn-sm" title="Insert and delete bases in place; the changes stay marked in the sequence">Edit</button><span class="sq-sep"></span><button id="sqMark" class="btn btn-outline btn-sm" title="Put a * above the selected bases (select again to remove it)">Mark *</button><button id="sqUnmark" class="btn btn-outline btn-sm" title="Remove every * mark in this view">Clear marks</button><span id="sqMarkN" class="sq-m"></span>
                 </div>
                 <div id="sqEditBar" class="sq-bar sq-editbar" style="display:none;">
                     <span class="sq-m">Click to place the cursor, then type to insert or use Backspace / Delete. Select bases to delete or replace them.</span>
@@ -54899,10 +54899,12 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         const key = `${st.gene || this._gbGene}|${t.tx.id}|${view}`;
         const store = (this._sqOpsStore ||= new Map());
         if (!store.has(key)) store.set(key, []);
-        this._sq = { view, st, t, genomic, m, refLen: m.seq.length, base: { seq: m.seq, cls }, ops: store.get(key), caret: null, hits: [], hitIdx: -1, prot: view === 'protein' };
+        this._sq = { view, st, t, genomic, m, refLen: m.seq.length, base: { seq: m.seq, cls }, ops: store.get(key), caret: null, hits: [], hitIdx: -1, prot: view === 'protein', key, mutRef: this._sqMarkFor(key) };
         this._sqApply();
         const dna = !this._sq.prot;
         document.getElementById('sqBothLbl').style.display = dna ? '' : 'none';
+        document.getElementById('sqGuideLbl').style.display = dna ? '' : 'none';
+        document.getElementById('sqPamLbl').style.display = dna ? '' : 'none';
         document.getElementById('sqFind').placeholder = dna ? 'Search DNA (ACGT, N = any)' : 'Search protein';
         const sw = (c, t2) => `<span class="sq-chip ${c}">${t2}</span>`;
         const gl = genomic.length;
@@ -54911,6 +54913,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             + (hasStart ? sw('sq-cds sq-start', 'start codon') : '') + (hasStop ? sw('sq-cds sq-stop', 'stop codon') : '')
             + (m.hot.length ? sw('sq-cds sq-hot', 'hotspot codon') : '')
             + sw('sq-ins', 'inserted') + sw('sq-del', 'deleted')
+            + '<span id="sqLegX"></span>'
             + `<span class="sq-m">Hover for the exon or intron. <span class="sq-xkey"></span> marks where one exon meets the next.</span>`
             + `<span id="sqSelInfo" class="sq-m" style="margin-left:auto; white-space:nowrap;"></span>`;
         this._sqSelInfo();
@@ -54919,6 +54922,18 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         this._sqEditUi();
         this._sqDrawOverview();
         this._sqLayout();
+        this._sqMarkUi();
+        // A residue clicked in one view opens the other one at the matching part.
+        if (this._sqPending != null) {
+            const k = this._sqPending, prot = view === 'protein';
+            this._sqPending = null;
+            const a = prot ? k : 3 * k, b = prot ? k + 1 : 3 * k + 3;
+            if (a < this._sq.refLen) {
+                this._sq.hits = [[a, b]]; this._sq.hitIdx = 0; this._sq.hitMaskFor = this._sqMaskFn(this._sq);
+                document.getElementById('sqHits').textContent = prot ? `residue ${k + 1}` : `codon ${k + 1}`;
+                this._sqScrollTo(a);
+            }
+        }
     }
 
     // Rebuild the shown sequence from the reference plus the edit list.
@@ -54969,6 +54984,14 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         for (let i = 0, j = 0; i < codes.length; i++) if (!(cls[i] & 16)) { e2d[j++] = i; parts.push(txt[i]); if (parts.length >= 8192) { eSeq += parts.join(''); parts.length = 0; } }
         eSeq += parts.join('');
         s.m = { ...s.m, seq: txt };
+        const marks = s.mutRef || new Set();
+        s.mutD = new Uint8Array(codes.length);
+        s.cdsOrder = new Int32Array(codes.length).fill(-1);
+        s.cdsDisp = [];
+        for (let i = 0; i < codes.length; i++) {
+            if (ref[i] >= 0 && marks.has(ref[i])) s.mutD[i] = 1;
+            if (!(cls[i] & 16) && (cls[i] & 3) === 3) { s.cdsOrder[i] = s.cdsDisp.length; s.cdsDisp.push(i); }
+        }
         Object.assign(s, { cls, ref, pre, e2d, eSeq });
         const ins = s.ops.reduce((n, o) => n + (o.t === 'ins' ? o.s.length : 0), 0);
         let del = 0;
@@ -55069,6 +55092,9 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             const p = s.m.segs[i - 1];
             if (p && g.type !== 'intron' && g.type !== 'flank' && p.type !== 'intron' && p.type !== 'flank' && exNo(g) && exNo(g) !== exNo(p)) bnd.add(this._sqDispOfRef(g.a));
         });
+        const pamOn = document.getElementById('sqPam')?.checked !== false;
+        const gmAt = (i) => (s.gm ? s.gm[i] : 0), mutAt = (i) => (s.mutD ? s.mutD[i] : 0);
+        const cutAt = (i) => pamOn && !!s.gcut && s.gcut.has(i);
         let html = '';
         for (let li = first; li < last; li++) {
             const a = li * L, b = Math.min(seq.length, a + L);
@@ -55077,13 +55103,16 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             while (k < b) {
                 // Runs of equal class, cut at every 10th base for the visual
                 // gap and at the cursor.
-                const c = s.cls[k], hm = hitMask ? hitMask[k - first * L] : 0;
+                const c = s.cls[k], hm = hitMask ? hitMask[k - first * L] : 0, g = gmAt(k), mu = mutAt(k);
+                const hmAt = (i) => (hitMask ? hitMask[i - first * L] : 0);
                 let e = k + 1;
-                while (e < b && s.cls[e] === c && (hitMask ? hitMask[e - first * L] : 0) === hm && e % 10 !== 0 && e !== caret && !bnd.has(e)) e++;
+                if (!mu) while (e < b && !mutAt(e) && s.cls[e] === c && hmAt(e) === hm && gmAt(e) === g && e % 10 !== 0 && e !== caret && !bnd.has(e) && !cutAt(e)) e++;
                 let txt = seq.slice(k, e);
                 if (!s.prot) txt = (c & 3) >= 2 ? txt.toUpperCase() : txt.toLowerCase();
-                const cl = names[c & 3] + (c & 4 ? ' sq-hot' : '') + (c & 32 ? ' sq-start' : '') + (c & 64 ? ' sq-stop' : '') + (c & 8 ? ' sq-ins' : '') + (c & 16 ? ' sq-del' : '') + (hm === 2 ? ' sq-cur' : hm ? ' sq-hit' : '') + (k % 10 === 0 && k !== a ? ' sq-g' : '') + (bnd.has(k) ? ' sq-jn' : '');
-                line += (k === caret ? '<span class="sq-caret"></span>' : '') + `<span class="${cl}" data-a="${k}">${txt}</span>`;
+                const cl = names[c & 3] + (c & 4 ? ' sq-hot' : '') + (c & 32 ? ' sq-start' : '') + (c & 64 ? ' sq-stop' : '') + (c & 8 ? ' sq-ins' : '') + (c & 16 ? ' sq-del' : '') + (hm === 2 ? ' sq-cur' : hm ? ' sq-hit' : '') + (k % 10 === 0 && k !== a ? ' sq-g' : '') + (bnd.has(k) ? ' sq-jn' : '')
+                    + ((g & 1) ? ' sq-spc' : '') + ((g & 2) && pamOn ? ' sq-pam' : '') + (mu ? ' sq-mut' : '');
+                const cut = cutAt(k) ? '<span class="sq-cutm" title="Expected cut site"></span>' : '';
+                line += (k === caret ? '<span class="sq-caret"></span>' : '') + cut + `<span class="${cl}" data-a="${k}">${txt}</span>`;
                 k = e;
             }
             if (caret === b && (b === seq.length || b === a + L) && caret !== null && (b === seq.length)) line += '<span class="sq-caret"></span>';
@@ -55100,7 +55129,10 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         q = (q || '').trim().toUpperCase().replace(/\s+/g, '');
         const prevIdx = s.hitIdx;
         s.hits = []; s.hitIdx = -1; s.hitMaskFor = null;
-        if (q.length >= (s.prot ? 2 : 3)) {
+        const guideOn = !!document.getElementById('sqGuide')?.checked && !s.prot;
+        s.gm = null; s.gcut = null; s.guides = 0; s.guideErr = '';
+        if (guideOn) this._sqGuideHits(q);
+        else if (q.length >= (s.prot ? 2 : 3)) {
             const seq = s.eSeq.toUpperCase();
             const pats = [q];
             if (!s.prot && document.getElementById('sqBoth')?.checked) {
@@ -55125,6 +55157,8 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             };
         }
         document.getElementById('sqHits').textContent = q.length < (s.prot ? 2 : 3) ? (q ? 'type at least ' + (s.prot ? 2 : 3) : '') : `${s.hits.length.toLocaleString()}${s.hits.length >= 20000 ? '+' : ''} match${s.hits.length === 1 ? '' : 'es'}`;
+        if (guideOn) document.getElementById('sqHits').textContent = s.guideErr || `${s.guides} sgRNA site${s.guides === 1 ? '' : 's'} with a PAM`;
+        this._sqMarkUi();
         this._sqDrawOverview();
         if (keepIdx) { if (s.hits.length) s.hitIdx = Math.min(Math.max(prevIdx, 0), s.hits.length - 1); this._sqRender(); return; }
         if (s.hits.length) this._sqStep(1); else this._sqRender();
@@ -55230,6 +55264,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         for (let d = 0; d < r[1]; d++) { if (s.cls[d] & 16) continue; if (d < r[0]) before++; else n++; }
         el.style.color = '#374151';
         el.innerHTML = n ? `<b style="color:#3f6b25;">${n.toLocaleString()} ${n === 1 ? one : unit} selected</b> <span class="sq-m">(position ${(before + 1).toLocaleString()} to ${(before + n).toLocaleString()})</span>` : `0 ${unit} selected`;
+        if (n) el.innerHTML += this._sqAaInfo(r[0], r[1]);
     }
 
     _sqSelRange() {
@@ -55345,6 +55380,25 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             e.clipboardData.setData('text/plain', out);
             e.preventDefault();
         });
+        document.getElementById('sqGuide').addEventListener('change', (e) => {
+            document.getElementById('sqFind').placeholder = e.target.checked ? 'sgRNA spacer, 20 bases' : 'Search DNA (ACGT, N = any)';
+            this._sqFind(document.getElementById('sqFind').value);
+        });
+        document.getElementById('sqPam').addEventListener('change', () => this._sqRender());
+        ['sqMark', 'sqUnmark'].forEach(id => document.getElementById(id).addEventListener('mousedown', (e) => e.preventDefault()));
+        document.getElementById('sqMark').addEventListener('click', () => this._sqMarkSel());
+        document.getElementById('sqUnmark').addEventListener('click', () => this._sqClearMarks());
+        // A plain click moves to the other view: a base opens its residue in the protein, a residue opens its codon in the DNA.
+        document.getElementById('sqLines').addEventListener('click', (e) => {
+            const s = this._sq;
+            if (!s || this._sqEditing || window.getSelection()?.toString()) return;
+            const span = e.target.closest?.('[data-a]');
+            if (!span) return;
+            const d = +span.dataset.a;
+            if (s.prot) { this._sqPending = d; this._sqGoView('cds'); return; }
+            if (!s.t.protein || s.cdsOrder[d] < 0) return;
+            this._sqPending = Math.floor(s.cdsOrder[d] / 3); this._sqGoView('protein');
+        });
         document.getElementById('sqEdit').addEventListener('click', () => {
             this._sqEditing = !this._sqEditing;
             if (this._sqEditing && this._sq && this._sq.caret == null) {
@@ -55395,6 +55449,114 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             s.ops.length = 0; s.caret = null;
             this._sqAfterEdit();
         });
+    }
+
+    _sqMarkFor(key) {
+        this._sqMarks ||= new Map();
+        if (!this._sqMarks.has(key)) this._sqMarks.set(key, new Set());
+        return this._sqMarks.get(key);
+    }
+
+    _sqMaskFn(s) {
+        return (from, to) => {
+            const mask = new Uint8Array(Math.max(0, to - from));
+            s.hits.forEach(([a, b], i) => {
+                if (b <= from || a >= to) return;
+                for (let p = Math.max(a, from); p < Math.min(b, to); p++) mask[p - from] = i === s.hitIdx ? 2 : 1;
+            });
+            return mask;
+        };
+    }
+
+    // sgRNA search: a 20-base spacer on either strand with an NGG PAM beside it.
+    // Marks the spacer, the PAM and the expected cut site (3 bases from the PAM).
+    _sqGuideHits(q) {
+        const s = this._sq;
+        s.gm = new Uint8Array(s.cls.length); s.gcut = new Set(); s.guides = 0; s.guideErr = '';
+        const X = (q || '').trim().toUpperCase().replace(/\s+/g, '');
+        if (!X) return;
+        if (X.length !== 20 || /[^ACGT]/.test(X)) { s.guideErr = 'Type a 20-base spacer (A, C, G, T)'; return; }
+        const E = s.eSeq.toUpperCase(), e2d = s.e2d;
+        const rc = X.split('').reverse().map(c => ({ A: 'T', C: 'G', G: 'C', T: 'A' })[c]).join('');
+        const mark = (p, n, bit) => { for (let j = p; j < p + n; j++) s.gm[e2d[j]] |= bit; };
+        const hits = [];
+        // Forward: spacer, then NGG.
+        for (let p = E.indexOf(X); p >= 0; p = E.indexOf(X, p + 1)) {
+            if (E.substr(p + 21, 2) !== 'GG') continue;
+            mark(p, 20, 1); mark(p + 20, 3, 2); s.gcut.add(e2d[p + 17]); hits.push([e2d[p], e2d[p + 19] + 1]);
+        }
+        // Reverse: CCN on this strand, then the reverse complement of the spacer.
+        for (let p = E.indexOf(rc); p >= 0; p = E.indexOf(rc, p + 1)) {
+            if (p < 3 || E[p - 3] !== 'C' || E[p - 2] !== 'C') continue;
+            mark(p, 20, 1); mark(p - 3, 3, 2); s.gcut.add(e2d[p + 3]); hits.push([e2d[p], e2d[p + 19] + 1]);
+        }
+        hits.sort((x, y) => x[0] - y[0]);
+        s.hits = hits; s.guides = hits.length;
+        s.hitMaskFor = this._sqMaskFn(s);
+        if (!hits.length) s.guideErr = 'No sgRNA with an NGG PAM found for this spacer';
+    }
+
+    _sqLegX() {
+        const s = this._sq, el = document.getElementById('sqLegX');
+        if (!el || !s) return;
+        const sw = (c, t) => `<span class="sq-chip ${c}">${t}</span>`;
+        let h = '';
+        if (s.gm && s.guides) h += sw('sq-spc', 'sgRNA spacer') + (document.getElementById('sqPam')?.checked ? sw('sq-pam', 'PAM') + sw('', '<span class="sq-cutm"></span> cut site') : '');
+        if (s.mutRef?.size) h += sw('sq-mutk', '* marked');
+        el.innerHTML = h;
+    }
+
+    _sqMarkUi() {
+        const s = this._sq, n = s?.mutRef?.size || 0;
+        const t = document.getElementById('sqMarkN'); if (t) t.textContent = n ? `${n} marked` : '';
+        const b = document.getElementById('sqUnmark'); if (b) b.disabled = !n;
+        this._sqLegX();
+    }
+
+    // Toggle a * over the selected bases (a selection already fully marked is unmarked).
+    _sqMarkSel() {
+        const s = this._sq, r = this._sqSelRange();
+        if (!s || !r) return;
+        const refs = [];
+        for (let d = r[0]; d < r[1]; d++) if (s.ref[d] >= 0 && !(s.cls[d] & 16)) refs.push(s.ref[d]);
+        if (!refs.length) return;
+        const unmark = refs.every(x => s.mutRef.has(x));
+        refs.forEach(x => (unmark ? s.mutRef.delete(x) : s.mutRef.add(x)));
+        this._sqAfterEdit();
+        this._sqMarkUi();
+    }
+
+    _sqClearMarks() {
+        const s = this._sq;
+        if (!s) return;
+        s.mutRef.clear();
+        this._sqAfterEdit();
+        this._sqMarkUi();
+    }
+
+    _sqGoView(v) {
+        const s = this._sq;
+        document.getElementById('sqView').value = v;
+        this._sqSetView(v, s.st, s.t, s.genomic);
+    }
+
+    // Amino acid of coding codon k (0 based), from the displayed bases.
+    _sqAa(k) {
+        const s = this._sq;
+        return this._gbTranslate([0, 1, 2].map(j => s.m.seq[s.cdsDisp[3 * k + j]].toUpperCase()).join(''));
+    }
+
+    // " · encodes residues 4 to 6 (RSM)" for a DNA selection of coding bases.
+    _sqAaInfo(a, b) {
+        const s = this._sq;
+        if (!s || s.prot || !s.t.protein) return '';
+        const ks = new Set();
+        for (let d = a; d < b; d++) { const o = s.cdsOrder[d]; if (o >= 0) ks.add(Math.floor(o / 3)); }
+        const full = [...ks].filter(k => 3 * k + 2 < s.cdsDisp.length).sort((x, y) => x - y);
+        if (!full.length) return '';
+        const letters = full.map(k => this._sqAa(k)).join('');
+        const f = full[0] + 1, l = full[full.length - 1] + 1;
+        return ` <span class="sq-m">· encodes residue${f === l ? '' : 's'} ${f === l ? f : `${f} to ${l}`} (${letters})</span>`;
     }
 
     async _gbDownloadSeq(kind) {
