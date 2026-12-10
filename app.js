@@ -54990,7 +54990,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         document.getElementById('sqLegend').innerHTML = `${m.seq.length.toLocaleString()} ${dna ? 'bases' : 'amino acids'}${view === 'genomic' && gl > m.seq.length + 2000 ? ` <span class="sq-m">(this transcript and 1 kb each side; the gene region with all transcripts is ${(gl / 1000).toFixed(1)} kb)</span>` : ''} · `
             + (view === 'genomic' || view === 'genomic-gene' ? sw('sq-cds', 'EXON coding') + sw('sq-utr', 'EXON untranslated') + sw('sq-intron', 'intron') : view === 'mrna' ? sw('sq-cds', 'coding') + sw('sq-utr', 'UTR') : '')
             + (hasStart ? sw('sq-cds sq-start', 'start codon') : '') + (hasStop ? sw('sq-cds sq-stop', 'stop codon') : '')
-            + (m.hot.length ? sw('sq-cds sq-hot', 'hotspot codon') : '')
+            + (m.hot.length ? sw('sq-cds sq-hot', 'hotspot mutation') : '')
             + sw('sq-ins', 'inserted') + sw('sq-del', 'deleted')
             + '<span id="sqLegX"></span>'
             + `<span class="sq-m">Hover for the exon or intron. <span class="sq-xkey"></span> marks where one exon meets the next.</span>`
@@ -55473,7 +55473,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         ['sqMark', 'sqUnmark'].forEach(id => document.getElementById(id).addEventListener('mousedown', (e) => e.preventDefault()));
         document.getElementById('sqMark').addEventListener('click', () => this._sqMarkSel());
         document.getElementById('sqUnmark').addEventListener('click', () => this._sqClearMarks());
-        // A plain click moves to the other view: a base opens its residue in the protein, a residue opens its codon in the DNA.
+        // With the protein shown below, a click on a base marks its residue there. Without it a click does nothing.
         document.getElementById('sqLines').addEventListener('click', (e) => {
             const s = this._sq;
             if (!s || this._sqEditing || window.getSelection()?.toString()) return;
@@ -55488,9 +55488,6 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 document.getElementById('sqProt').scrollTop = Math.max(0, Math.floor(k / R) * 26 - 44);
                 return;
             }
-            if (s.prot) { this._sqPending = d; this._sqGoView('cds'); return; }
-            if (!s.t.protein || s.cdsOrder[d] < 0) return;
-            this._sqPending = Math.floor(s.cdsOrder[d] / 3); this._sqGoView('protein');
         });
         document.getElementById('sqTwin').addEventListener('change', () => {
             if (!this._sq) return;
