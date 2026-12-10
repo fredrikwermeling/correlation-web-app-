@@ -1900,6 +1900,15 @@
         /* Exon junctions and the 10-base gaps were heavy enough to crowd the sequence: lighter lines, narrower gaps. */
         #gbSeqModal .sq-jn { border-left:1.5px solid #6ba544; }
         #gbSeqModal .sq-g { margin-left:4px; }
+        #gbSeqModal .sq-link { outline:1.5px solid #7c3aed; background:#ede9fe; color:#4c1d95; }
+        #gbSeqModal .sq-protwrap { flex:0 0 auto; border-top:1px solid #e5e7eb; padding:6px 0 8px; background:#fbfdf9; }
+        #gbSeqModal .sq-prot-head { font-size:11px; color:#6b7280; margin-bottom:4px; padding:0 18px; }
+        #gbSeqModal .sq-prot { height:150px; overflow-y:auto; font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12.5px; }
+        #gbSeqModal .sq-pl { height:22px; line-height:22px; white-space:nowrap; display:flex; }
+        #gbSeqModal .sq-aa { display:inline-block; width:24px; text-align:center; color:#1f3d12; position:relative; }
+        #gbSeqModal .sq-aa.sq-stop { color:#b91c1c; font-weight:700; }
+        #gbSeqModal.sq-twin .sq-scroll { height:calc(100vh - 430px); min-height:150px; }
+        #gbSeqModal.sq-twin .sq-g { margin-left:0; }
         .gb-scope .gb-xtabs { display:flex; flex-wrap:wrap; gap:5px; margin:2px 0 4px; }
         .gb-scope .gb-xtab { font-size:11px; padding:2px 10px; }
         .gb-scope .gb-xtab.on { background:#6ba544; color:#fff; }
@@ -6394,7 +6403,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v93_4"></script>
+    <script src="app.js?v=v93_5"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>

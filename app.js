@@ -54833,7 +54833,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 <div class="sq-bar">
                     <select id="sqView"><option value="genomic">Genomic (exons + introns)</option><option value="genomic-gene">Genomic, whole gene region</option><option value="mrna">mRNA</option><option value="cds">Coding sequence</option><option value="protein">Protein</option></select>
                     <input id="sqFind" type="text" placeholder="Search sequence" autocomplete="off" spellcheck="false">
-                    <label class="sq-m" id="sqBothLbl" title="Also find the reverse complement"><input type="checkbox" id="sqBoth" checked> both strands</label><label class="sq-m" id="sqGuideLbl" title="Find a 20-base sgRNA spacer on either strand, with its PAM (NGG) and expected cut site"><input type="checkbox" id="sqGuide"> sgRNA</label><label class="sq-m" id="sqPamLbl" title="Show the PAM and the expected cut site for sgRNA matches"><input type="checkbox" id="sqPam" checked> PAM and cut site</label>
+                    <label class="sq-m" id="sqBothLbl" title="Also find the reverse complement"><input type="checkbox" id="sqBoth" checked> both strands</label><label class="sq-m" id="sqGuideLbl" title="Find a 20-base sgRNA spacer on either strand, with its PAM (NGG) and expected cut site"><input type="checkbox" id="sqGuide"> sgRNA</label><label class="sq-m" id="sqPamLbl" title="Show the PAM and the expected cut site for sgRNA matches"><input type="checkbox" id="sqPam" checked> PAM and cut site</label><label class="sq-m" id="sqTwinLbl" title="Show the protein under the sequence, with the matching residues linked"><input type="checkbox" id="sqTwin"> protein below</label>
                     <button id="sqPrev" class="btn btn-outline btn-sm" title="Previous match">&#9650;</button><button id="sqNext" class="btn btn-outline btn-sm" title="Next match">&#9660;</button>
                     <span id="sqHits" class="sq-m"></span>
                     <span class="sq-sep"></span>
@@ -54856,7 +54856,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 </div>
                 <div id="sqLegend" class="sq-legend"></div>
                 <div id="sqOverview" class="sq-ov" title="Click or drag to move through the sequence"></div>
-                <div id="sqScroll" class="sq-scroll" tabindex="0"><div id="sqSpacer"></div><div id="sqLines"></div></div>
+                <div id="sqScroll" class="sq-scroll" tabindex="0"><div id="sqSpacer"></div><div id="sqLines"></div></div><div id="sqProtWrap" class="sq-protwrap" style="display:none"><div class="sq-prot-head">Protein, translated from the coding bases above. A selection or a clicked base shows the residues it encodes; a clicked residue shows its codon.</div><div id="sqProt" class="sq-prot"><div id="sqProtLines"></div></div></div>
             </div>`;
             document.body.appendChild(modal);
             this._sqWire(modal);
@@ -54905,6 +54905,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         document.getElementById('sqBothLbl').style.display = dna ? '' : 'none';
         document.getElementById('sqGuideLbl').style.display = dna ? '' : 'none';
         document.getElementById('sqPamLbl').style.display = dna ? '' : 'none';
+        document.getElementById('sqTwinLbl').style.display = dna && t.protein ? '' : 'none';
         document.getElementById('sqFind').placeholder = dna ? 'Search DNA (ACGT, N = any)' : 'Search protein';
         const sw = (c, t2) => `<span class="sq-chip ${c}">${t2}</span>`;
         const gl = genomic.length;
@@ -54923,6 +54924,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         this._sqDrawOverview();
         this._sqLayout();
         this._sqMarkUi();
+        this._sqRenderProt();
         // A residue clicked in one view opens the other one at the matching part.
         if (this._sqPending != null) {
             const k = this._sqPending, prot = view === 'protein';
@@ -54984,6 +54986,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         for (let i = 0, j = 0; i < codes.length; i++) if (!(cls[i] & 16)) { e2d[j++] = i; parts.push(txt[i]); if (parts.length >= 8192) { eSeq += parts.join(''); parts.length = 0; } }
         eSeq += parts.join('');
         s.m = { ...s.m, seq: txt };
+        s.protStr = null;
         const marks = s.mutRef || new Set();
         s.mutD = new Uint8Array(codes.length);
         s.cdsOrder = new Int32Array(codes.length).fill(-1);
@@ -55059,8 +55062,9 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
 
     _sqLayout(keepScroll = false) {
         const sc = document.getElementById('sqScroll');
-        // 100 bases a line when the window has room for it, else 60.
-        this._sqL = sc.clientWidth >= 1080 ? 100 : 60;
+        // 100 bases a line when the window has room for it, else 60; 99 and 60 keep whole codons on a line beside the protein.
+        const wide = sc.clientWidth >= 1080;
+        this._sqL = this._sqTwinOn() ? (wide ? 99 : 60) : (wide ? 100 : 60);
         const n = Math.ceil(this._sq.m.seq.length / this._sqL);
         this._sqLineH = 20;
         document.getElementById('sqSpacer').style.height = (n * this._sqLineH) + 'px';
@@ -55095,6 +55099,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         const pamOn = document.getElementById('sqPam')?.checked !== false;
         const gmAt = (i) => (s.gm ? s.gm[i] : 0), mutAt = (i) => (s.mutD ? s.mutD[i] : 0);
         const cutAt = (i) => pamOn && !!s.gcut && s.gcut.has(i);
+        const lkAt = (i) => (s.linkD && s.linkD.has(i) ? 1 : 0);
         let html = '';
         for (let li = first; li < last; li++) {
             const a = li * L, b = Math.min(seq.length, a + L);
@@ -55103,14 +55108,14 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             while (k < b) {
                 // Runs of equal class, cut at every 10th base for the visual
                 // gap and at the cursor.
-                const c = s.cls[k], hm = hitMask ? hitMask[k - first * L] : 0, g = gmAt(k), mu = mutAt(k);
+                const c = s.cls[k], hm = hitMask ? hitMask[k - first * L] : 0, g = gmAt(k), mu = mutAt(k), lk = lkAt(k);
                 const hmAt = (i) => (hitMask ? hitMask[i - first * L] : 0);
                 let e = k + 1;
-                if (!mu) while (e < b && !mutAt(e) && s.cls[e] === c && hmAt(e) === hm && gmAt(e) === g && e % 10 !== 0 && e !== caret && !bnd.has(e) && !cutAt(e)) e++;
+                if (!mu) while (e < b && !mutAt(e) && s.cls[e] === c && hmAt(e) === hm && gmAt(e) === g && lkAt(e) === lk && e % 10 !== 0 && e !== caret && !bnd.has(e) && !cutAt(e)) e++;
                 let txt = seq.slice(k, e);
                 if (!s.prot) txt = (c & 3) >= 2 ? txt.toUpperCase() : txt.toLowerCase();
                 const cl = names[c & 3] + (c & 4 ? ' sq-hot' : '') + (c & 32 ? ' sq-start' : '') + (c & 64 ? ' sq-stop' : '') + (c & 8 ? ' sq-ins' : '') + (c & 16 ? ' sq-del' : '') + (hm === 2 ? ' sq-cur' : hm ? ' sq-hit' : '') + (k % 10 === 0 && k !== a ? ' sq-g' : '') + (bnd.has(k) ? ' sq-jn' : '')
-                    + ((g & 1) ? ' sq-spc' : '') + ((g & 2) && pamOn ? ' sq-pam' : '') + (mu ? ' sq-mut' : '');
+                    + ((g & 1) ? ' sq-spc' : '') + ((g & 2) && pamOn ? ' sq-pam' : '') + (mu ? ' sq-mut' : '') + (lk ? ' sq-link' : '');
                 const cut = cutAt(k) ? '<span class="sq-cutm" title="Expected cut site"></span>' : '';
                 line += (k === caret ? '<span class="sq-caret"></span>' : '') + cut + `<span class="${cl}" data-a="${k}">${txt}</span>`;
                 k = e;
@@ -55230,6 +55235,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
 
     _sqAfterEdit() {
         const s = this._sq, sc = document.getElementById('sqScroll');
+        s.linkD = null; s.linkP = null;
         const top = sc.scrollTop;
         this._sqApply();
         const n = Math.ceil(s.m.seq.length / this._sqL);
@@ -55328,7 +55334,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
 
     _sqWire(modal) {
         // Live count of the selected bases while dragging.
-        document.addEventListener('selectionchange', () => { if (modal.style.display !== 'none') this._sqSelInfo(); });
+        document.addEventListener('selectionchange', () => { if (modal.style.display !== 'none') { this._sqSelInfo(); this._sqSyncFromSel(); } });
         const close = () => { modal.style.display = 'none'; };
         document.getElementById('sqClose').addEventListener('click', close);
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.style.display !== 'none') { e.stopPropagation(); close(); } }, true);
@@ -55395,9 +55401,33 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             const span = e.target.closest?.('[data-a]');
             if (!span) return;
             const d = +span.dataset.a;
+            if (this._sqTwinOn()) {
+                if (s.cdsOrder[d] < 0) return;
+                const k = Math.floor(s.cdsOrder[d] / 3), R = Math.max(1, Math.floor(this._sqL / 3));
+                s.linkP = new Set([k]); s.linkD = new Set([0, 1, 2].map(j => s.cdsDisp[3 * k + j]).filter(x => x !== undefined));
+                this._sqRenderProt(); this._sqRender();
+                document.getElementById('sqProt').scrollTop = Math.max(0, Math.floor(k / R) * 22 - 44);
+                return;
+            }
             if (s.prot) { this._sqPending = d; this._sqGoView('cds'); return; }
             if (!s.t.protein || s.cdsOrder[d] < 0) return;
             this._sqPending = Math.floor(s.cdsOrder[d] / 3); this._sqGoView('protein');
+        });
+        document.getElementById('sqTwin').addEventListener('change', () => {
+            if (!this._sq) return;
+            if (!this._sqTwinOn()) { this._sq.linkP = null; this._sq.linkD = null; }
+            this._sqRenderProt();
+            this._sqLayout(true);
+        });
+        // A residue in the protein shows its codon in the DNA.
+        document.getElementById('sqProtLines').addEventListener('click', (e) => {
+            const s = this._sq, sp = e.target.closest?.('[data-k]');
+            if (!s || !sp) return;
+            const k = +sp.dataset.k;
+            s.linkP = new Set([k]);
+            s.linkD = new Set([0, 1, 2].map(j => s.cdsDisp[3 * k + j]).filter(x => x !== undefined));
+            this._sqRenderProt();
+            this._sqScrollTo(3 * k < s.cdsDisp.length ? s.cdsDisp[3 * k] : 0);
         });
         document.getElementById('sqEdit').addEventListener('click', () => {
             this._sqEditing = !this._sqEditing;
@@ -55449,6 +55479,60 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             s.ops.length = 0; s.caret = null;
             this._sqAfterEdit();
         });
+    }
+
+    _sqTwinOn() {
+        const s = this._sq;
+        return !!document.getElementById('sqTwin')?.checked && !!s && !s.prot && !!s.t.protein;
+    }
+
+    _sqProtStr() {
+        const s = this._sq;
+        if (s.protStr == null) {
+            let p = '';
+            const n = Math.floor(s.cdsDisp.length / 3);
+            for (let k = 0; k < n; k++) p += this._sqAa(k);
+            s.protStr = p;
+        }
+        return s.protStr;
+    }
+
+    // The protein panel under the DNA: shown only for DNA views with the option on.
+    _sqRenderProt() {
+        const s = this._sq, wrap = document.getElementById('sqProtWrap'), modal = document.getElementById('gbSeqModal');
+        if (!s || !wrap) return;
+        const on = this._sqTwinOn(), was = wrap.style.display !== 'none';
+        wrap.style.display = on ? '' : 'none';
+        modal?.classList.toggle('sq-twin', on);
+        if (on !== was) this._sqRender();
+        if (!on) return;
+        const P = this._sqProtStr(), R = Math.max(1, Math.floor(this._sqL / 3));
+        const linkP = s.linkP || new Set(), cds = s.cdsDisp;
+        let h = '';
+        for (let a = 0; a < P.length; a += R) {
+            let row = `<div class="sq-pl"><span class="sq-num">${(a + 1).toLocaleString()}</span>`;
+            for (let k = a; k < Math.min(P.length, a + R); k++) {
+                const bases = [0, 1, 2].map(j => cds[3 * k + j]);
+                let cl = linkP.has(k) ? ' sq-link' : '';
+                if (s.gm && bases.some(d => d !== undefined && (s.gm[d] & 1))) cl += ' sq-spc';
+                if (bases.some(d => d !== undefined && s.mutD[d])) cl += ' sq-mut';
+                if (P[k] === '*') cl += ' sq-stop';
+                row += `<span class="sq-aa${cl}" data-k="${k}" title="Residue ${k + 1}">${P[k]}</span>`;
+            }
+            h += row + '</div>';
+        }
+        document.getElementById('sqProtLines').innerHTML = h;
+    }
+
+    // A selection in the DNA shows the residues it encodes in the protein.
+    _sqSyncFromSel() {
+        const s = this._sq;
+        if (!s || !this._sqTwinOn()) return;
+        const r = this._sqSelRange(), ks = new Set();
+        if (r) for (let d = r[0]; d < r[1]; d++) { const o = s.cdsOrder[d]; if (o >= 0) ks.add(Math.floor(o / 3)); }
+        s.linkP = ks; s.linkD = null;
+        this._sqRenderProt();
+        this._sqRender();
     }
 
     _sqMarkFor(key) {
