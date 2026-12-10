@@ -49542,7 +49542,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 const left = hlaStates.length ? new Set([...cohort].filter(cl => hlaStates.every(([id, st]) => !!mem[id]?.has(cl) === (st === 'include')))) : cohort;
                 // A first class II pick also keeps only the cell lines that express
                 // class II (_hlaClass2Guard), so its counts are given among those.
-                const c2Pending = this.expressionLoaded && mem.hla_class2_expr?.size && !hlaStates.some(([id]) => id === 'hla_class2_expr' || id.startsWith('hla_D'));
+                const c2Pending = this.expressionLoaded && mem.hla_class2_expr?.size && !hlaStates.some(([id, st]) => id === 'hla_class2_expr' || (id.startsWith('hla_D') && st === 'include'));
                 const count = (id) => { let n = 0; const set = mem[id], only = c2Pending && id.startsWith('hla_D') ? mem.hla_class2_expr : null; if (set) for (const cl of set) if (left.has(cl) && (!only || only.has(cl))) n++; return n; };
                 const mark = (id) => picks.includes(id) ? '\u2713 ' : '';
                 groups = `<optgroup label="All">${opt('hla:', `Any HLA type (n=${cohort.size})`, null)}</optgroup>`
@@ -49619,11 +49619,12 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
     // A class II allele says little in a cell line that does not express
     // class II, so the first class II pick also keeps only the cell lines that
     // do. The filter is added once: removed by the user, it stays removed while
-    // other class II picks remain.
+    // other kept class II alleles remain. Leave out picks do not count, so a
+    // combination that starts with them still gets the filter at its first Keep.
     _hlaClass2Guard(id) {
         if (!id.startsWith('hla_D')) return;
         const states = this._clbCollectionStates;
-        if ([...states.keys()].some(k => k === 'hla_class2_expr' || k.startsWith('hla_D'))) return;
+        if ([...states].some(([k, st]) => k === 'hla_class2_expr' || (k.startsWith('hla_D') && st === 'include'))) return;
         const add = () => {
             if (!this._collectionMembership?.hla_class2_expr?.size || !states.has(id) || states.has('hla_class2_expr')) return false;
             states.set('hla_class2_expr', 'include');
