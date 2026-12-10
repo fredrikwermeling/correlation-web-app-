@@ -45160,18 +45160,24 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             this._loadExpressionDataOnce?.().then(() => { if (getComputedStyle(modal).display !== 'none') this.openHlaPanel(); });
         }
         const total = this.metadata.cellLines.length;
-        const listed = this._clbVisibleCellLines || [];
+        // "Listed in the browser" means what the browser's OTHER filters leave:
+        // the HLA picks are made in this panel and would only describe themselves.
+        const listedSet = this._clbCohortExcluding('hla');
+        const listed = this.metadata.cellLines.filter(id => listedSet.has(id));
         const narrowed = listed.length > 0 && listed.length < total;
         const onlyListed = !!this._hlaOnlyListed && narrowed;
         const states = this._clbCollectionStates;
-        const exprOnly = class2 && this.expressionLoaded && states.get('hla_class2_expr') === 'include';
+        // A view choice of this panel, on unless switched off; it does not filter the browser.
+        const exprOnly = class2 && this.expressionLoaded && this._hlaExprOnly !== false;
         const typed = (onlyListed ? listed : this.metadata.cellLines).filter(id => H.byCellLine[id]);
         const expressed = (id) => { const v = this._hlaClass2Expr(id); return v != null && v >= 3; };
         const rows = new Map();
-        let nGene = 0;
+        let nGene = 0, nAny = 0;
         for (const id of typed) {
             const x = this._hlaOf(id)?.genes?.[g];
-            if (!x || (exprOnly && !expressed(id))) continue;
+            if (!x) continue;
+            nAny++;
+            if (exprOnly && !expressed(id)) continue;
             nGene++;
             for (const al of x.alleles) (rows.get(al) || rows.set(al, []).get(al)).push(id);
         }
@@ -45198,16 +45204,16 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             + `<li>The alleles listed are the ones found in DNA when the cell line has DNA reads, otherwise the ones found in RNA.</li>`
             + `<li>Compared with published typings of 578 of these cell lines, about 8 in 10 class I gene calls were identical and about 1 in 10 conflicted, mostly in the second field (the 01 of A*02:01). Class II calls are less certain.</li>`
             + `<li>A cell line with <b>one</b> allele of a gene is either homozygous or has lost one copy; the typing cannot tell these apart.</li>`
-            + `<li><b>Class II</b> alleles matter only where class II is expressed. Cell lines that do not express it (HLA-DRA below 3 log2 TPM+1) are shown in gray.</li>`
+            + `<li><b>Class II</b> alleles matter only where class II is expressed, so the class II lists show only the cell lines that express it (HLA-DRA at 3 log2 TPM+1 or more). Clear the box to see the others as well, in gray.</li>`
             + `</ul>`
             + this._gbDesc(`Use <b>Keep</b> and <b>Leave out</b> to build a combination across genes, for example A*02:01 kept and B*07:02 left out. It filters the Cell Line Browser directly. Click a cell line for its Wiki; hover it for its type.`)
             + this._hlaComboHtml()
             + `<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px;"><span class="gb-m" style="font-size:11px;">Class I</span>${c1.map(tab).join('')}<span class="gb-m" style="font-size:11px; margin-left:10px;">Class II</span>${c2.map(tab).join('')}</div>`
             + `<div style="min-height:22px;">`
-            + (narrowed ? check('data-hla-listed', onlyListed, `Only the ${listed.length.toLocaleString()} cell lines now listed in the browser`) : '')
-            + (class2 ? (this.expressionLoaded ? check('data-hla-pick="hla_class2_expr" data-hla-what="include"', exprOnly, 'Only cell lines that express class II') : `<span class="gb-m" style="font-size:11px;">Loading expression data...</span>`) : '')
+            + (class2 ? (this.expressionLoaded ? check('data-hla-expr', exprOnly, `<b style="color:#3f6b25;">Only cell lines that express class II</b>`) : `<span class="gb-m" style="font-size:11px; margin-right:14px;">Loading expression data...</span>`) : '')
+            + (narrowed ? check('data-hla-listed', onlyListed, `Only the ${listed.length.toLocaleString()} cell lines left by the other filters of the browser`) : '')
             + `</div>`
-            + `<div class="gb-verdict"><b>${rows.size}</b> different HLA-${this.esc(g)} alleles in <b>${nGene.toLocaleString()}</b> typed cell lines${exprOnly ? ' that express class II' : ''}.</div>`
+            + `<div class="gb-verdict"><b>${rows.size}</b> different HLA-${this.esc(g)} alleles in <b>${nGene.toLocaleString()}</b> typed cell lines${exprOnly ? ` that express class II. <span class="gb-m">The other ${(nAny - nGene).toLocaleString()} typed cell lines do not express it and are left out.</span>` : '.'}</div>`
             + (table.length ? this._gbTable(['Allele', 'Filter', 'Cell lines', 'Carried by'], table).replace('gb-table"', 'gb-table gb-table-left"') : '<div class="gb-empty">No typed cell line here.</div>')
             + this._hlaSources();
     }
@@ -45244,7 +45250,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             this.openCellLineWiki(a.dataset.hlaCl).then(() => { const w = document.getElementById('clbWikiModal'); if (w) w.style.zIndex = '1375'; });
         });
         hm?.addEventListener('change', (e) => {
-            if (e.target.matches('input[data-hla-pick]')) { this._hlaSetPick(e.target.dataset.hlaPick, e.target.checked ? 'include' : null); return; }
+            if (e.target.matches('[data-hla-expr]')) { this._hlaExprOnly = e.target.checked; this.openHlaPanel(); return; }
             if (!e.target.matches('[data-hla-listed]')) return;
             this._hlaOnlyListed = e.target.checked;
             this.openHlaPanel();
