@@ -48220,7 +48220,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                 });
                 blob = await (await fetch(url)).blob();
             } else if (typeof window.html2canvas !== 'undefined') {
-                const canvas = await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false });
+                const canvas = await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false, ignoreElements: this._shotOnly(el) });
                 const trimmed = this._trimCanvasWhitespace(canvas);
                 blob = await new Promise(res => trimmed.toBlob(res, 'image/png'));
             } else {
@@ -48233,6 +48233,12 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             console.warn('Copy to clipboard failed:', e);
             this.showCopyNotification?.('Copy failed. Use Export image instead.');
         }
+    }
+
+    // For html2canvas: skip everything outside the captured element. It copies the
+    // whole page before drawing, which takes seconds here; styles are kept.
+    _shotOnly(el) {
+        return (n) => !(n === el || el.contains(n) || n.contains(el) || n.tagName === 'STYLE' || n.tagName === 'LINK' || !!n.closest?.('head'));
     }
 
     _trimCanvasWhitespace(canvas, padPx) {
