@@ -45460,7 +45460,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const notes = [];
             if (v.differ) notes.push(`RNA gives ${this.esc(this._hlaFmt(g, v.rna))}`);
             else if (v.alleles.length === 1) notes.push('one allele found');
-            if (v.typed) notes.push(Object.entries(v.typed).map(([rep, was]) => `${this.esc(rep)} is the nearest common allele; typed as ${this.esc(g)}*${this.esc(was)}`).join('; '));
+            if (v.typed) notes.push(Object.entries(v.typed).map(([rep, was]) => `${this.esc(rep)} is the nearest common allele; typed as ${this.esc(g)}*${this.esc(was)}${/[NQ]( |$)/.test(was) ? ' (a null allele, expression uncertain)' : ''}`).join('; '));
             if (v.merged) notes.push('two alleles were typed');
             if (v.rare) notes.push('rare allele, uncertain');
             if (v.amb) notes.push('another allele was equally supported');
