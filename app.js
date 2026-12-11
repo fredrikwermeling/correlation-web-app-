@@ -65870,7 +65870,8 @@ ${clone.innerHTML}
         }
     }
 
-    // Curated gene classes from Green Listed (web_data/gene_classes.json),
+    // Curated gene classes, from Green Listed plus two of the app's own
+    // (HLA genes, antigen presentation), in web_data/gene_classes.json;
     // loaded on first use; fills the Genes menu with each class and its size.
     async _ensureGeneClasses() {
         if (this._geneClasses !== undefined) return this._geneClasses;
