@@ -55561,6 +55561,36 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         return out + parts.join('');
     }
 
+    // With the protein panel open, the copy and FASTA buttons ask which sequence is meant.
+    _sqWhich(btn, run) {
+        const s = this._sq;
+        if (!s) return;
+        if (!this._sqTwinOn()) { run('dna'); return; }
+        const name = { genomic: 'Genomic sequence', 'genomic-gene': 'Genomic sequence', mrna: 'mRNA', cds: 'Coding sequence' }[s.view] || 'DNA';
+        document.getElementById('clbChipMenu')?.remove();
+        this._simpleChipMenu(btn, [
+            { label: name, act: () => run('dna') },
+            { label: 'Protein', act: () => run('protein') },
+            { label: `${name} and protein`, act: () => run('both') },
+        ], () => {});
+        const menu = document.getElementById('clbChipMenu');
+        if (menu) menu.style.zIndex = '100001';
+    }
+
+    // FASTA header of the open view, or of its protein.
+    _sqHead(protein) {
+        const s = this._sq, gene = s.st.gene || this._gbGene, tx = `${s.t.tx.id}${s.t.tx.version ? '.' + s.t.tx.version : ''}`, edited = s.ops.length > 0;
+        const ed = edited ? ` (edited: +${s.nIns} / -${s.nDel})` : '';
+        if (protein) return `${gene} ${s.t.protein?.id || tx} protein ${this._sqProtOut().length} aa, from ${tx} GRCh38${ed}`;
+        return `${gene} ${tx} ${{ genomic: 'genomic, transcript and 1 kb flanks, gene strand', 'genomic-gene': 'genomic, whole gene region, gene strand', mrna: 'mRNA', cds: 'CDS', protein: 'protein' }[s.view]} GRCh38${ed}`;
+    }
+
+    // The protein as shown in the panel, up to its first stop.
+    _sqProtOut() {
+        const P = this._sqProtStr(), stop = P.indexOf('*');
+        return stop < 0 ? P : P.slice(0, stop);
+    }
+
     async _sqCopy(text, what) {
         try { await navigator.clipboard.writeText(text); this.showCopyNotification?.(`Copied ${what}`); }
         catch (e) { this.showCopyNotification?.('Copy failed; select the text instead.'); }
@@ -55781,21 +55811,36 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         document.getElementById('sqPrev').addEventListener('click', () => this._sqStep(-1));
         document.getElementById('sqNext').addEventListener('click', () => this._sqStep(1));
         document.getElementById('sqGo').addEventListener('keydown', (e) => { if (e.key === 'Enter') this._sqGoTo(parseInt(e.target.value, 10) || 1); });
-        document.getElementById('sqCopyAll').addEventListener('click', () => this._sq && this._sqCopy(this._sqText(), this._sq.ops.length ? 'the whole edited sequence' : 'the whole sequence'));
-        document.getElementById('sqCopyRange').addEventListener('click', () => {
+        document.getElementById('sqCopyAll').addEventListener('click', (e) => this._sqWhich(e.currentTarget, (which) => {
             if (!this._sq) return;
+            if (which === 'dna') this._sqCopy(this._sqText(), this._sq.ops.length ? 'the whole edited sequence' : 'the whole sequence');
+            else if (which === 'protein') this._sqCopy(this._sqProtOut(), `the protein (${this._sqProtOut().length.toLocaleString()} aa)`);
+            else this._sqCopy(this._gbFasta(this._sqHead(), this._sqText()) + this._gbFasta(this._sqHead(true), this._sqProtOut()), 'the sequence and the protein, as FASTA');
+        }));
+        document.getElementById('sqCopyRange').addEventListener('click', (e) => this._sqWhich(e.currentTarget, (which) => {
+            const s = this._sq;
+            if (!s) return;
             const txt = this._sqText();
             const a = Math.max(1, parseInt(document.getElementById('sqFrom').value, 10) || 1), b = Math.min(txt.length, parseInt(document.getElementById('sqTo').value, 10) || txt.length);
             if (b < a) return;
-            this._sqCopy(txt.slice(a - 1, b), `${a.toLocaleString()}..${b.toLocaleString()} (${(b - a + 1).toLocaleString()} ${this._sq.prot ? 'aa' : 'bases'})`);
-        });
-        document.getElementById('sqFasta').addEventListener('click', () => {
+            const dna = txt.slice(a - 1, b), span = `${a.toLocaleString()}..${b.toLocaleString()}`;
+            if (which === 'dna') { this._sqCopy(dna, `${span} (${(b - a + 1).toLocaleString()} ${s.prot ? 'aa' : 'bases'})`); return; }
+            // The residues that the bases of the region encode, whole or in part.
+            const ks = new Set();
+            for (let j = a - 1; j < b; j++) { const o = s.cdsOrder[s.e2d[j]]; if (o >= 0) ks.add(Math.floor(o / 3)); }
+            const P = this._sqProtStr(), k = [...ks].filter(x => x < P.length && P[x] !== '*').sort((x, y) => x - y);
+            if (!k.length) { this.showCopyNotification?.('No coding bases in this region'); return; }
+            const aa = k.map(x => P[x]).join(''), res = `residues ${k[0] + 1}..${k[k.length - 1] + 1}`;
+            if (which === 'protein') this._sqCopy(aa, `${res} (${k.length.toLocaleString()} aa)`);
+            else this._sqCopy(this._gbFasta(`${this._sqHead()} ${span}`, dna) + this._gbFasta(`${this._sqHead(true)} ${res}`, aa), `${span} and ${res}, as FASTA`);
+        }));
+        document.getElementById('sqFasta').addEventListener('click', (e) => this._sqWhich(e.currentTarget, (which) => {
             const s = this._sq;
             if (!s) return;
             const gene = s.st.gene || this._gbGene, edited = s.ops.length > 0;
-            const head = `${gene} ${s.t.tx.id}${s.t.tx.version ? '.' + s.t.tx.version : ''} ${{ genomic: 'genomic, transcript and 1 kb flanks, gene strand', 'genomic-gene': 'genomic, whole gene region, gene strand', mrna: 'mRNA', cds: 'CDS', protein: 'protein' }[s.view]} GRCh38${edited ? ` (edited: +${s.nIns} / -${s.nDel})` : ''}`;
-            this.downloadFile(this._gbFasta(head, this._sqText()), `${gene}_${s.view}${edited ? '_edited' : ''}.fa`, 'text/plain');
-        });
+            const recs = (which === 'protein' ? '' : this._gbFasta(this._sqHead(), this._sqText())) + (which === 'dna' ? '' : this._gbFasta(this._sqHead(true), this._sqProtOut()));
+            this.downloadFile(recs, `${gene}_${which === 'dna' ? s.view : which === 'protein' ? 'protein' : s.view + '_and_protein'}${edited ? '_edited' : ''}.fa`, 'text/plain');
+        }));
         // A mouse selection copies the sequence as it now reads: struck-out
         // bases are left out.
         document.getElementById('sqScroll').addEventListener('copy', (e) => {
