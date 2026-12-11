@@ -55166,7 +55166,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                     <button id="sqFasta" class="btn btn-outline btn-sm" title="Download as FASTA">FASTA</button>
                     <button id="sqExpImg" class="btn btn-outline btn-sm mobile-hide" title="Save the sequence as shown, with its colors and marks: PNG / TIFF / PDF / PowerPoint">Export image...</button>
                     <button id="sqCopyImg" class="btn btn-outline btn-sm mobile-hide" title="Copy the sequence as shown as an image, to paste into a slide or an email">Copy image</button>
-                    <button id="sqEdit" class="btn btn-outline btn-sm" title="Insert and delete bases in place; the changes stay marked in the sequence">Edit</button><span class="sq-sep"></span><button id="sqMark" class="btn btn-outline btn-sm" title="Put a * above the selected bases (select again to remove it)">Mark *</button><button id="sqUnmark" class="btn btn-outline btn-sm" title="Remove every * mark in this view">Clear marks</button><span id="sqMarkN" class="sq-m"></span>
+                    <button id="sqEdit" class="btn btn-outline btn-sm" title="Insert and delete bases in place; the changes stay marked in the sequence">Edit</button><span class="sq-sep"></span><button id="sqMark" class="btn btn-outline btn-sm" title="Put a ◆ above the selected bases or residues (select again to remove it)">Mark ◆</button><button id="sqUnmark" class="btn btn-outline btn-sm" title="Remove every ◆ mark in this view">Clear marks</button><span id="sqMarkN" class="sq-m"></span>
                 </div>
                 <div id="sqEditBar" class="sq-bar sq-editbar" style="display:none;">
                     <span class="sq-m">Click to place the cursor, then type to insert or use Backspace / Delete. Select bases to delete or replace them.</span>
@@ -55179,7 +55179,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 </div>
                 <div id="sqLegend" class="sq-legend"></div>
                 <div id="sqOverview" class="sq-ov" title="Click or drag to move through the sequence"></div>
-                <div id="sqScroll" class="sq-scroll" tabindex="0"><div id="sqSpacer"></div><div id="sqLines"></div></div><div id="sqProtWrap" class="sq-protwrap" style="display:none"><div class="sq-prot-head">Protein, translated from the coding bases above. A selection or a clicked base shows the residues it encodes; a clicked residue shows its codon.</div><div id="sqProt" class="sq-prot"><div id="sqProtLines"></div></div></div>
+                <div id="sqScroll" class="sq-scroll" tabindex="0"><div id="sqSpacer"></div><div id="sqLines"></div></div><div id="sqProtWrap" class="sq-protwrap" style="display:none"><div class="sq-prot-head">Protein<span id="sqProtN"></span>, translated from the coding bases above. Selected bases show the residues they encode. Click a residue, or drag over several, to show the codons.</div><div id="sqProt" class="sq-prot"><div id="sqProtLines"></div></div></div>
             </div>`;
             document.body.appendChild(modal);
             this._sqWire(modal);
@@ -55833,12 +55833,21 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         // A residue in the protein shows its codon in the DNA.
         document.getElementById('sqProtLines').addEventListener('click', (e) => {
             const s = this._sq, sp = e.target.closest?.('[data-k]');
-            if (!s || !sp) return;
-            const k = +sp.dataset.k;
-            s.linkP = new Set([k]);
-            s.linkD = new Set([0, 1, 2].map(j => s.cdsDisp[3 * k + j]).filter(x => x !== undefined));
-            this._sqRenderProt();
-            this._sqScrollTo(3 * k < s.cdsDisp.length ? s.cdsDisp[3 * k] : 0);
+            if (!s) return;
+            // A drag picks every residue it covers; Shift-click extends from the last click.
+            let ks = e.shiftKey && sp && s.protAnchor != null ? null : this._sqProtSel();
+            if (!ks) {
+                if (!sp) return;
+                const k = +sp.dataset.k, from = e.shiftKey && s.protAnchor != null ? s.protAnchor : k;
+                if (!e.shiftKey) s.protAnchor = k;
+                ks = Array.from({ length: Math.abs(k - from) + 1 }, (_, i) => Math.min(k, from) + i);
+            } else s.protAnchor = ks[0];
+            // Collapsed inside the panel, so the selection handler leaves the pick alone.
+            window.getSelection()?.collapse(e.currentTarget, 0);
+            s.linkP = new Set(ks);
+            s.linkD = new Set(ks.flatMap(k => [0, 1, 2].map(j => s.cdsDisp[3 * k + j])).filter(x => x !== undefined));
+            this._sqRenderProt(); this._sqRender();
+            this._sqScrollTo(3 * ks[0] < s.cdsDisp.length ? s.cdsDisp[3 * ks[0]] : 0);
         });
         document.getElementById('sqEdit').addEventListener('click', () => {
             this._sqEditing = !this._sqEditing;
@@ -55933,6 +55942,20 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             h += row + '</div>';
         }
         document.getElementById('sqProtLines').innerHTML = h;
+        const stop = P.indexOf('*'), nAa = stop < 0 ? P.length : stop, nEl = document.getElementById('sqProtN');
+        if (nEl) nEl.textContent = ` (${nAa.toLocaleString()} amino acids)`;
+    }
+
+    // Residues covered by a drag in the protein panel, in order; null without one.
+    _sqProtSel() {
+        const sel = window.getSelection(), box = document.getElementById('sqProtLines');
+        if (!sel || !sel.rangeCount || sel.isCollapsed || !box.contains(sel.anchorNode) || !box.contains(sel.focusNode)) return null;
+        const rg = sel.getRangeAt(0);
+        const els = [...box.querySelectorAll('.sq-aa')].filter(el => rg.intersectsNode(el));
+        // A range that only touches a residue's edge has not selected it.
+        if (els.length && els[0].contains(rg.startContainer) && rg.startContainer.nodeType === 3 && rg.startOffset >= rg.startContainer.length) els.shift();
+        if (els.length && els[els.length - 1].contains(rg.endContainer) && rg.endOffset === 0) els.pop();
+        return els.length ? els.map(el => +el.dataset.k) : null;
     }
 
     // A selection in the DNA shows the residues it encodes in the protein.
@@ -56004,7 +56027,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         // Only what the sequence shows right now is explained.
         let h = (s.nIns ? sw('sq-ins', 'inserted') : '') + (s.nDel ? sw('sq-del', 'deleted') : '');
         if (s.gm && s.guides) h += sw('sq-spc', 'sgRNA spacer') + (document.getElementById('sqPam')?.checked ? sw('sq-pam', 'PAM') + sw('', '<span class="sq-cutm"></span> cut site') : '');
-        if (s.mutRef?.size) h += sw('sq-mutk', '* marked');
+        if (s.mutRef?.size) h += sw('sq-mutk', '◆ marked');
         el.innerHTML = h;
     }
 
@@ -56015,8 +56038,8 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
         this._sqLegX();
     }
 
-    // Toggle a * over the selected bases (a selection already fully marked is unmarked).
-    // Without a selection, the codon picked out by a click (protein below) is marked.
+    // Toggle a mark over the selected bases (a selection already fully marked is unmarked).
+    // Without a selection, the codons picked out in the protein below are marked.
     _sqMarkSel() {
         const s = this._sq, r = this._sqSelRange();
         if (!s) return;
