@@ -38312,6 +38312,20 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             if (_gr !== undefined && _gr !== null && !isNaN(_gr)) entry.growthRate = parseFloat(Number(_gr).toFixed(4));
             const _gp = this.cellLineMetadata?.growthPattern?.[cl];
             if (_gp && _gp !== 'Unknown') entry.growthInCulture = _gp;
+            const _hla = this._hlaOf(cl);
+            if (_hla) {
+                const h = {}, unsure = [], rnaOther = {};
+                for (const [g, v] of Object.entries(_hla.genes)) {
+                    h[g] = v.alleles.map(a => `${g}*${a}`);
+                    if (v.rare || v.amb) unsure.push(g);
+                    if (v.differ) rnaOther[g] = v.rna.map(a => `${g}*${a}`);
+                }
+                if (unsure.length) h.uncertainGenes = unsure;
+                if (Object.keys(rnaOther).length) h.rnaCallDiffers = rnaOther;
+                const dra = this._hlaClass2Expr(cl);
+                if (dra != null) h.class2Expressed = dra >= 3;
+                entry.hla = h;
+            }
             const mutations = _mutByCl.get(cl) || {};
             // Tag polymorphic loci (HLA / MIC / KIR) so the LLM knows the
             // call is suspect, these regions accumulate "mutations" that
@@ -39616,6 +39630,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             exportData._exportSelfCheck = exportSelfCheck;
         }
         if (custom?.cohort === 'all') delete exportData.notIncluded.cellLinesOutsideCohort;
+        if (Object.values(exportData.cellLineMetadata || {}).some(m => m?.hla)) delete exportData.notIncluded.hlaTypes;
 
         // Layers the standard export leaves out, added because they were asked
         // for. Each one also strikes its own line from `notIncluded`, so the
@@ -39786,6 +39801,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
                         say(has(m => m?.clinicalFusions?.length), 'curated driver fusion calls, at cellLineMetadata[id].clinicalFusions'),
                         say(has(m => m?.growthRate != null), 'proliferation rate, at cellLineMetadata[id].growthRate'),
                         say(has(m => m?.growthInCulture), 'growth in culture (Adherent / Suspension / Mixed, from the DepMap Model table; how the line grows in the dish, not a rate; absent where not recorded), at cellLineMetadata[id].growthInCulture'),
+                        say(has(m => m?.hla), 'HLA type, at cellLineMetadata[id].hla: per gene (A, B, C, DRB1, DQA1, DQB1, DPA1, DPB1) an array of one or two alleles at two-field resolution, typed from the public sequencing reads (DNA call where there is one, RNA call otherwise). One allele means homozygous or one copy lost, the data cannot tell which. hla.uncertainGenes (only when any) lists genes whose call is uncertain (a rare allele, or another allele equally supported); hla.rnaCallDiffers (only when any) gives the RNA call where it differs from the DNA call shown; hla.class2Expressed (when expression data exists) is true when HLA-DRA is at least 3 log2(TPM+1), and when false the class II alleles describe the genotype only. A line without hla was NOT typed (no public read file), which says nothing about its alleles'),
                         say(has(m => m?.signatures?.ploidy != null), 'ploidy / genome-instability signatures, at cellLineMetadata[id].signatures'),
                         say(has(m => m?.retroelements), 'retroelement transcription (LINE-1 / HERV-K / SVA, CPM), at cellLineMetadata[id].retroelements. Only 669 of the 1,208 panel lines have a public alignment to measure it from, so a line without it was NOT measured, which is not the same as measuring zero'),
                         say(has(m => m?.interferonScore != null), 'interferon score (mean z across a curated ISG panel, 0 is the panel average), at cellLineMetadata[id].interferonScore'),
@@ -45474,16 +45490,16 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             const e = this._hlaExprInfo(g, cellLineId);
             if (!e) return '<span class="gb-m">no data</span>';
             const c2 = this._hlaIsClass2(g);
-            const off = c2 && e.v < 1, low = !c2 && e.pct < 10;
+            const off = c2 && e.v < 1, weak = c2 && !off && e.v < 3, low = !c2 && e.pct < 10;
             if (low) lowC1.push(`HLA-${g}`);
-            const bar = `<span style="display:inline-block; width:60px; height:6px; background:#e5e7eb; border-radius:3px; vertical-align:middle; margin:0 6px 1px 0;" title="Where this cell line sits among the ${e.n.toLocaleString()} cell lines with expression data"><span style="display:block; width:${Math.max(2, Math.round(e.pct))}%; height:6px; border-radius:3px; background:${off ? '#d1d5db' : low ? '#d97706' : '#6ba544'};"></span></span>`;
-            return `<span style="white-space:nowrap;">${bar}<b${off ? ' style="color:#9ca3af;"' : low ? ' style="color:#b45309;"' : ''}>${e.v.toFixed(1)}</b> <span class="gb-m">${off ? 'not expressed' : `${low ? 'low, ' : ''}above ${Math.round(e.pct)}% of cell lines`}</span></span>`;
+            const bar = `<span style="display:inline-block; width:60px; height:6px; background:#e5e7eb; border-radius:3px; vertical-align:middle; margin:0 6px 1px 0;" title="Where this cell line sits among the ${e.n.toLocaleString()} cell lines with expression data"><span style="display:block; width:${Math.max(2, Math.round(off || weak ? Math.min(e.pct, e.v * 8) : e.pct))}%; height:6px; border-radius:3px; background:${off || weak ? '#d1d5db' : low ? '#d97706' : '#6ba544'};"></span></span>`;
+            return `<span style="white-space:nowrap;">${bar}<b${off || weak ? ' style="color:#9ca3af;"' : low ? ' style="color:#b45309;"' : ''}>${e.v.toFixed(1)}</b> <span class="gb-m">${off ? 'not expressed' : weak ? 'very low' : `${low ? 'low, ' : ''}above ${Math.round(e.pct)}% of cell lines`}</span></span>`;
         };
         const showExpr = this.expressionLoaded;
         const rows = H.genes.filter(g => x.genes[g]).map(g => {
             const v = x.genes[g];
             const notes = [];
-            if (v.differ) notes.push(`RNA gives ${this.esc(this._hlaFmt(g, v.rna))}`);
+            if (v.differ) notes.push(v.rna.every(al => v.dna.includes(al)) ? `only ${this.esc(this._hlaFmt(g, v.rna))} seen in RNA` : `RNA typing gives ${this.esc(this._hlaFmt(g, v.rna))} instead`);
             else if (v.alleles.length === 1) notes.push('one allele found');
             if (v.typed) notes.push(Object.entries(v.typed).map(([rep, was]) => `${this.esc(rep)} is the nearest common allele; typed as ${this.esc(g)}*${this.esc(was)}${/[NQ]( |$)/.test(was) ? ' (a null allele, expression uncertain)' : ''}`).join('; '));
             if (v.merged) notes.push('two alleles were typed');
