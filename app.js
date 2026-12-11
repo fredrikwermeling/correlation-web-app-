@@ -432,7 +432,30 @@ class CorrelationExplorer {
         return formatted.replace(/^-/, '−');
     }
 
+    // Page views line: the counter script hands over the total when it reports
+    // a view; where it does not run (Do Not Track, local preview) the total is read.
+    _showPageViews() {
+        const el = document.getElementById('pageViews');
+        const tag = document.querySelector('script[data-app][data-host]');
+        if (!el || !tag) return;
+        let done = false;
+        const show = d => {
+            const n = d && parseInt(d.total, 10);
+            if (!(n > 0)) return;
+            done = true;
+            el.textContent = `${n.toLocaleString('en-US')} page views`;
+        };
+        show(window.__labstats);
+        window.addEventListener('labstats', e => show(e.detail));
+        setTimeout(() => {
+            if (done) return;
+            fetch(`${tag.dataset.host}/count?app=${encodeURIComponent(tag.dataset.app)}`, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+                .then(r => r.json()).then(show).catch(() => {});
+        }, 3000);
+    }
+
     async init() {
+        this._showPageViews();
         try {
             await this.loadData();
             this.setupUI();
@@ -55399,7 +55422,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
                 if (!mu) while (e < b && !mutAt(e) && s.cls[e] === c && hmAt(e) === hm && gmAt(e) === g && lkAt(e) === lk && e % 10 !== 0 && e !== caret && !bnd.has(e) && !cutAt(e)) e++;
                 let txt = seq.slice(k, e);
                 if (!s.prot) txt = (c & 3) >= 2 ? txt.toUpperCase() : txt.toLowerCase();
-                const cl = names[c & 3] + (c & 4 ? ' sq-hot' : '') + (c & 32 ? ' sq-start' : '') + (c & 64 ? ' sq-stop' : '') + (c & 8 ? ' sq-ins' : '') + (c & 16 ? ' sq-del' : '') + (g & 1 ? '' : hm === 2 ? ' sq-cur' : hm ? ' sq-hit' : '') + (k % 10 === 0 && k !== a ? ' sq-g' : '') + (bnd.has(k) ? ' sq-jn' : '')
+                const cl = names[c & 3] + (c & 4 ? ' sq-hot' : '') + (c & 32 ? ' sq-start' : '') + (c & 64 ? ' sq-stop' : '') + (c & 8 ? ' sq-ins' : '') + (c & 16 ? ' sq-del' : '') + (g & 1 || !hm ? '' : (hm === 2 ? ' sq-cur' : ' sq-hit') + (k === first * L || hmAt(k - 1) !== hm ? ' sq-h-l' : '') + (e >= last * L || hmAt(e) !== hm ? ' sq-h-r' : '')) + (k % 10 === 0 && k !== a ? ' sq-g' : '') + (bnd.has(k) ? ' sq-jn' : '')
                     + ((g & 1) ? ' sq-spc' + (k === a || !(gmAt(k - 1) & 1) ? ' sq-spc-l' : '') + (e === b || !(gmAt(e) & 1) ? ' sq-spc-r' : '') : '')
                     + ((g & 2) && pamOn ? ' sq-pam' : '') + (mu ? ' sq-mut' : '') + (lk ? ' sq-link' : '');
                 const cut = cutAt(k) ? '<span class="sq-cutm" title="Expected cut site"></span>' : '';

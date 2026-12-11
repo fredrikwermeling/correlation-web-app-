@@ -559,6 +559,8 @@
             flex-direction: column;
         }
 
+        #mutModal #pageViews { display: none; }
+
         .sidebar-card-half .card-content {
             padding: 15px;
             flex: 1;
@@ -1880,8 +1882,12 @@
         #gbSeqModal .sq-intron { color:#9ca3af; }
         #gbSeqModal .sq-flank { color:#c4c9d1; }
         #gbSeqModal .sq-hot { background:#fecaca; color:#991b1b; font-weight:700; }
-        #gbSeqModal .sq-hit { outline:1.5px solid #f59e0b; background:#fef3c7; color:#78350f; }
-        #gbSeqModal .sq-cur { outline:2px solid #d97706; background:#fde68a; color:#78350f; }
+        /* One frame around the whole match: top and bottom on every piece, sides on the end pieces only. */
+        #gbSeqModal .sq-hit { --hw:1.5px; --hc:#f59e0b; background:#fef3c7; color:#78350f; }
+        #gbSeqModal .sq-cur { --hw:2px; --hc:#d97706; background:#fde68a; color:#78350f; }
+        #gbSeqModal .sq-hit, #gbSeqModal .sq-cur { box-shadow:inset 0 var(--hw) 0 var(--hc), inset 0 calc(-1 * var(--hw)) 0 var(--hc), inset var(--hl, 0) 0 0 var(--hc), inset var(--hr, 0) 0 0 var(--hc); }
+        #gbSeqModal .sq-h-l { --hl:var(--hw); }
+        #gbSeqModal .sq-h-r { --hr:calc(-1 * var(--hw)); }
         #gbSeqModal .sq-ins { background:#ede9fe; color:#6d28d9; font-weight:700; text-decoration:underline; text-decoration-color:#7c3aed; text-decoration-thickness:2px; text-underline-offset:2px; }
         #gbSeqModal .sq-del { background:#fee2e2; color:#b91c1c; text-decoration:line-through; text-decoration-color:#dc2626; text-decoration-thickness:2px; }
         #gbSeqModal .sq-caret { display:inline-block; width:0; height:16px; vertical-align:-3px; border-left:2px solid #111827; margin-right:-2px; animation:sqBlink 1s steps(1) infinite; }
@@ -3206,7 +3212,7 @@
     </script>
     <!-- End Matomo Code -->
 <!-- Anonymous visit statistics for the Wermeling lab tools: no cookies, no IP addresses stored -->
-    <script async src="https://stats.wermelinglab.com/s.js" data-app="correlate"></script>
+    <script async src="stats.js?v=1" data-app="correlate" data-host="https://stats.wermelinglab.com"></script>
 </head>
 <body>
     <div class="loading-overlay" id="loadingOverlay">
@@ -3602,6 +3608,7 @@
                         </div>
                     </div>
                     </div> <!-- end card-content -->
+                    <div id="pageViews" title="How many times the app has been opened" style="padding:0 15px 10px; font-size:10px; color:#9ca3af; min-height:14px; line-height:14px;">&nbsp;</div>
                 </div>
 
                 <!-- Gene Input Card -->
@@ -6417,7 +6424,7 @@
       </div>
     </div>
 
-    <script src="app.js?v=v93_20"></script>
+    <script src="app.js?v=v93_21"></script>
     <script src="tour.js?v=v92_58"></script>
 </body>
 </html>
