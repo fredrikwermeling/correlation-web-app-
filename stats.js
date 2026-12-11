@@ -6,7 +6,6 @@
   if(navigator.doNotTrack==='1'||window.doNotTrack==='1') return;
   if(navigator.webdriver||/bot|crawl|spider|headless/i.test(navigator.userAgent)) return;
   var host=s.getAttribute('data-host'); if(!host) return;
-  if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
   var url=host+'/e';
   var a=new Uint8Array(12); crypto.getRandomValues(a);
   var sid=Array.prototype.map.call(a,function(b){return ('0'+b.toString(16)).slice(-2)}).join('');

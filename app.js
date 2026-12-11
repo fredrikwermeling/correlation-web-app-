@@ -596,7 +596,9 @@ class CorrelationExplorer {
         let url = null;
         try {
             const u = new URL(back || '');
-            const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname);
+            // A local address is a return target only for a local copy of the app.
+            const isLocal = (h) => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(h);
+            const local = isLocal(u.hostname) && isLocal(location.hostname);
             const known = u.protocol === 'https:' && (u.hostname === 'greenlisted.cmm.se' ||
                 (u.hostname === 'fredrikwermeling.github.io' && /^\/greenlisted/i.test(u.pathname)));
             if (known || (local && /^https?:$/.test(u.protocol))) url = u.origin + u.pathname;
@@ -919,7 +921,7 @@ class CorrelationExplorer {
         const L = this._glLink, genes = this._glFinal || [];
         if (!L || !genes.length) return;
         const status = document.getElementById('glSendStatus');
-        const fresh = () => window.open(L.url + '#genes=' + encodeURIComponent(genes.join(',')), '_blank');
+        const fresh = () => window.open(L.url + '#genes=' + encodeURIComponent(genes.join(',')), '_blank', 'noopener');
         let opener = null;
         try { opener = window.opener && !window.opener.closed ? window.opener : null; } catch (e) { }
         if (!opener) { fresh(); return; }
