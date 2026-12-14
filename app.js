@@ -57624,7 +57624,7 @@ The "⚠ atypical" badge means the cell line tissue isn't the usual disease for 
             if (k < 1) continue;
             rows.push({ gene, k, K, p: this._hypergeomUpperP(k, K, n, N) });
         }
-        const cell = (r) => [this._ctwGeneLink(r.gene, 'gbMutCard'), `<b>${this._ctwPct(r.k, n)}</b> <span class="gb-m">(${r.k} of ${n})</span>`, this._ctwPct(r.K - r.k, N - n), r.p < 0.01 ? this._gbP(r.p) : '<span class="gb-m">n.s.</span>'];
+        const cell = (r) => [this._ctwGeneLink(r.gene), `<b>${this._ctwPct(r.k, n)}</b> <span class="gb-m">(${r.k} of ${n})</span>`, this._ctwPct(r.K - r.k, N - n), r.p < 0.01 ? this._gbP(r.p) : '<span class="gb-m">n.s.</span>'];
         const heads = ['Gene', 'This group', 'Other cell lines', 'More common here, p'];
         const common = [...rows].sort((a, b) => b.k - a.k).filter(r => r.k >= 2).slice(0, 12);
         const enriched = rows.filter(r => r.k >= 3 && r.p < 0.01).sort((a, b) => a.p - b.p).slice(0, 12);
