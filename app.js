@@ -41022,24 +41022,22 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             features.push(`confirmed <b>${this.esc(virusHits.map(h => h.agent).join(' + '))}</b>-transformed`);
         }
         if (classOne.status === 'likely_lost') features.push('<b>Class-I antigen presentation likely lost</b> (immune-escape candidate)');
-        else if (classOne.status === 'reduced') features.push('<b>Class-I antigen presentation reduced</b>');
+        else if (classOne.status === 'reduced') features.push('Class-I antigen presentation reduced');
         const s4 = features.length > 0 ? `Genome / phenotype: ${features.join('; ')}.` : '';
 
         // A problem flag goes first: if the line is not what its name says,
         // every number below it is about something else.
         const prob = this._problemFlag(cellLineId);
         const quiet = !!prob?.settled;
-        const warn = prob ? `<div style="margin-bottom:8px; padding:7px 10px; ${quiet
+        const lead = quiet ? this._problemPlain(prob)
+            : (prob.kind === 'identity' ? 'Reported as incorrectly labeled or cross-contaminated.' : 'The recorded cancer type has been disputed.');
+        const warn = prob ? `<div style="margin-bottom:6px; padding:4px 8px; ${quiet
                 ? 'background:#f9fafb; border:1px solid #e5e7eb; border-left:3px solid #9ca3af; color:#4b5563;'
-                : 'background:#fffbeb; border:1px solid #fcd34d; border-left:3px solid #d97706; color:#92400e;'} border-radius:5px; font-size:12px; line-height:1.5;">`
+                : 'background:#fffbeb; border:1px solid #fcd34d; border-left:3px solid #d97706; color:#92400e;'} border-radius:5px; font-size:11px; line-height:1.4;"${this._problemDetail(prob) ? ` title="Cellosaurus: ${this.esc(this._problemDetail(prob))}"` : ''}>`
             + `<b>${quiet ? 'Earlier classification corrected'
-                          : '&#9888; ' + (prob.kind === 'identity' ? 'Identity disputed' : 'Cancer type disputed')
-                            + (prob.hedged ? ' (reported as likely, not settled)' : '')}</b><br>`
-            + `${this.esc(this._problemPlain(prob))}`
-            + (this._problemDetail(prob)
-                ? `<div style="margin-top:5px; color:${quiet ? '#6b7280' : '#78350f'};">Cellosaurus records it as <b>${this.esc(prob.category.toLowerCase())}</b>: &ldquo;${this.esc(this._problemDetail(prob))}&rdquo;</div>`
-                : '')
-            + `<div style="margin-top:4px; font-size:10px;"><a href="https://www.cellosaurus.org/${this.esc(prob.rrid)}" target="_blank" rel="noopener" style="color:#b45309; text-decoration:underline;">Full record at Cellosaurus ${this.esc(prob.rrid)}</a></div>`
+                          : '&#9888; ' + (prob.kind === 'identity' ? 'Identity disputed' : 'Cancer type disputed')}</b>`
+            + `${!quiet && prob.hedged ? ' (likely, not settled)' : ''}. ${this.esc(lead)} `
+            + `<a href="https://www.cellosaurus.org/${this.esc(prob.rrid)}" target="_blank" rel="noopener" style="color:${quiet ? '#4b5563' : '#b45309'}; text-decoration:underline; white-space:nowrap;">Cellosaurus: ${this.esc(prob.category.toLowerCase())}</a>`
             + `</div>` : '';
 
         // DepMap's TP53 call is genomic; the screen and p53 target expression
@@ -51888,6 +51886,7 @@ ${filterText ? `<text x="${this._netBannerPos ? this._netBannerPos.x : width / 2
             lehmannChip = ` <span style="background:#f3f4f6; color:#4b5563; font-size:10px; font-weight:600; padding:1px 6px; border-radius:8px; margin-left:6px; cursor:help; border:1px solid #d1d5db;" title="${tooltip.replace(/"/g, '&quot;')}">${label}</span>`;
         }
         top += `<div class="clb-stat-row"><span class="clb-stat-label">Subtype</span><span class="clb-stat-value">${sublineage || '-'}${lehmannChip}</span></div>`;
+        top += `<div class="clb-stat-row"><span class="clb-stat-label">Growth</span><span class="clb-stat-value">${this.esc(this.cellLineMetadata?.growthPattern?.[cellLineId] || '-')}</span></div>`;
         top += `<div class="clb-stat-row"><span class="clb-stat-label">Sex (annotation)</span><span class="clb-stat-value">${sexAnn}</span></div>`;
         top += `<div class="clb-stat-row"><span class="clb-stat-label">Sex (expression)</span><span class="clb-stat-value"${expStyle}>${expDisplay}</span></div>`;
         {
